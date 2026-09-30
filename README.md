@@ -78,72 +78,109 @@ User Query → Language Detection → Intent Classification
 ---
 
 ## 🏗️ System Architecture
-
+ 
+```mermaid
+flowchart LR
+    subgraph Users
+        M[Manufacturer]
+        C[Retail Consumer]
+        S[BIS Staff]
+    end
+ 
+    subgraph Frontend["Frontend (React)"]
+        G["Guide Me<br/>product questions → BIS roadmap report"]
+        U["Upload files<br/>documents, images"]
+        CH["Multilingual chat assistant"]
+    end
+ 
+    subgraph Backend["Backend (Python + FastAPI)"]
+        RAG["RAG layer<br/>Understand → Retrieve → Generate → Cite"]
+    end
+ 
+    DB[("BIS data<br/>standards, labs, QCOs")]
+    LLM["Llama 3<br/>via Ollama"]
+    VS[("FAISS<br/>vector index")]
+ 
+    M & C & S --> CH
+    G -->|continue to chat| CH
+    U --> CH
+    CH --> RAG
+    RAG <--> VS
+    VS --- DB
+    RAG <--> LLM
+    RAG -->|cited answer| CH
 ```
-┌─────────────────────────────────────────────────────┐
-│                   USER INTERFACES                   │
-│       Web App  |  Mobile App  |  WhatsApp Bot       │
-└──────────────────────┬──────────────────────────────┘
-                       │
-┌──────────────────────▼──────────────────────────────┐
-│               API GATEWAY (FastAPI)                 │
-│        Auth | Rate Limiting | Session Mgmt          │
-└──────────────────────┬──────────────────────────────┘
-                       │
-         ┌─────────────┼──────────────┐
-         ▼             ▼              ▼
-   ┌──────────┐  ┌──────────┐  ┌──────────┐
-   │  Intent  │  │ Language │  │   Lab    │
-   │Classifier│  │Translator│  │  Finder  │
-   └────┬─────┘  └────┬─────┘  └──────────┘
-        │              │
-        ▼              ▼
-┌────────────────────────────────────────────┐
-│           RAG PIPELINE ENGINE              │
-│   Vector Search → LLM → Citation Builder  │
-└──────────────────┬─────────────────────────┘
-                   │
-       ┌───────────┼────────────┐
-       ▼           ▼            ▼
-  ┌─────────┐ ┌─────────┐ ┌──────────┐
-  │  FAISS  │ │ BIS PDF │ │Standards │
-  │ Vector  │ │ Corpus  │ │ Metadata │
-  │   DB    │ │ Chunks  │ │    DB    │
-  └─────────┘ └─────────┘ └──────────┘
+ 
+### Request Flow
+1. **Ask:** the user submits a question in natural language through the chat UI, or first completes the **Guide Me** questionnaire and continues to chat.
+2. **Retrieve:** the FastAPI backend queries the FAISS index for the most relevant BIS excerpts.
+3. **Understand / Generate:** the retrieved excerpts are passed as context to Llama 3 (Ollama), which writes the answer.
+4. **Cite:** the response is returned with IS-number and page-level source references.
+### Capabilities Exposed to Users
+- Ask questions about BIS standards
+- Find standards
+- Certification scheme and process information
+- Hallmarking guide
+- Find labs
+- Multilingual interaction
+- Guide Me: product questions → personalised BIS roadmap report (extra feature)
+- File upload: documents and images (extra feature)
+### Components
+ 
+| Component | Role |
+|-----------|------|
+| Chat assistant (React) | Multilingual UI, session history, example questions, cited source display |
+| Guide Me (React) | Structured questions about the user's product, produces a BIS roadmap report |
+| RAG layer (FastAPI) | Orchestrates understanding, retrieval, generation and citation |
+| BIS data store | Standards, labs, QCOs and related BIS documents |
+| FAISS index | Vector search over the BIS data |
+| Llama 3 (Ollama) | Local answer generation |
+ 
+## Design Notes
+- **Fully offline / air-gapped:** every component runs locally with no external API dependency.
+- **Modular:** frontend, retrieval and LLM layers can be swapped or upgraded independently.
+- **Grounded answers:** responses are generated from retrieved BIS excerpts and returned with IS-number and page-level source references.
+- **Users served:** manufacturers, retail consumers and BIS staff through a single interface.
+ 
 ```
 
 ---
 
-## 🛠️ Tech Stack
-
-### Backend
-- **Python 3.11+**
-- **FastAPI** — REST API framework
-- **LangChain** — RAG pipeline orchestration
-- **FAISS** — Vector similarity search
-- **Sentence Transformers** — Text embeddings (`all-MiniLM-L6-v2`)
-- **Gemini 1.5 Flash** — LLM for response generation (via Google AI API)
-- **IndicTrans2** — Multilingual translation (22 Indian languages)
-
+## Tech Stack
+ 
+| Layer | Technology |
+|-------|------------|
+| Frontend | React, HTML5, CSS3, JavaScript |
+| Backend | Python, FastAPI |
+| LLM | Llama 3, served locally via Ollama |
+| Retrieval | FAISS (Facebook AI Similarity Search) |
+ 
 ### Frontend
-- **React.js** — Web application
-- **Tailwind CSS** — Styling
-- **Flutter** *(planned)* — Mobile application
-
-### Data & Storage
-- **PyMuPDF / pdfplumber** — PDF text extraction
-- **ChromaDB** — Persistent vector store (alternative to FAISS)
-- **PostgreSQL** — Structured metadata storage
-
-### Infrastructure
-- **Docker** — Containerization
-- **GitHub Actions** — CI/CD
-- **AWS / GCP Free Tier** — Deployment
-
-### Integrations
-- **Twilio / Meta Cloud API** — WhatsApp Bot
-- **Google Maps API** — Lab Finder map view
-- **BIS Official APIs** *(if available)* — Live data sync
+- **React** for the chat interface (session handling, message history, example-question chips, source citations)
+- **HTML / CSS / JavaScript** for markup, styling and client-side logic
+### Backend
+- **Python** as the core language for the RAG pipeline
+- **FastAPI** for the API layer between the UI and the retrieval/LLM components
+### AI / LLM
+- **Llama 3** for answer generation from retrieved context
+- **Ollama** as the local inference runtime, so no external LLM API is required
+### Data / RAG
+- **FAISS** for vector similarity search over indexed BIS documents
+- Retrieval-Augmented Generation flow: **Ask → Retrieve → Understand → Cite**
+## Architecture
+ 
+```
+React UI  →  FastAPI  →  FAISS retriever  →  Llama 3 (Ollama)  →  Cited answer
+                              ↑
+                         BIS data
+                (standards, labs, QCOs, etc.)
+```
+ 
+## Design Notes
+- **Fully offline / air-gapped:** every component runs locally with no external API dependency.
+- **Modular:** frontend, retrieval and LLM layers can be swapped or upgraded independently.
+- **Grounded answers:** responses are generated from retrieved BIS excerpts and returned with IS-number and page-level source references.
+ 
 
 ---
 
@@ -286,40 +323,9 @@ docker-compose up --build
 
 ---
 
-## 🔐 Environment Variables
-
-Create a `.env` file in the root directory. Refer to `.env.example`:
-
-```env
-# LLM API
-GEMINI_API_KEY=your_gemini_api_key_here
-
-# Database
-POSTGRES_URL=postgresql://user:password@localhost:5432/bissaathi
-
-# Translation
-INDICTRANS_MODEL_PATH=./models/indictrans2
-
-# WhatsApp
-TWILIO_ACCOUNT_SID=your_twilio_sid
-TWILIO_AUTH_TOKEN=your_twilio_auth_token
-WHATSAPP_NUMBER=whatsapp:+14155238886
-
-# Google Maps (Lab Finder)
-GOOGLE_MAPS_API_KEY=your_maps_api_key
-
-# App Config
-DEBUG=True
-ALLOWED_ORIGINS=http://localhost:3000
-```
-
-> ⚠️ **Never commit your `.env` file. It is listed in `.gitignore`.**
-
----
-
 ## 👥 Team
 
-**Team Name:**LEGIO IV**
+**Team Name:**LEGION IV**
 **SIH 2026 | PS ID26107**
 
 | Name | Role | Responsibilities |
