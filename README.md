@@ -61,23 +61,28 @@ User Query → Language Detection → Intent Classification
 ```
 
 ---
-
-## ✨ Key Features
-
-| Feature | Description |
-|---|---|
-| 📖 **Standard Lookup** | Find applicable Indian Standards by product description |
-| 🏆 **Certification Guidance** | Step-by-step guidance on ISI, CRS, FMCS, and other BIS schemes |
-| 🥇 **Hallmarking Info** | Explain BIS hallmarking process and how to verify jewellery |
-| 🔬 **Lab Finder** | Locate BIS-recognized testing laboratories by state and sector |
-| 📜 **Source Citations** | Every answer cites the specific IS standard, clause, and document |
-| 🌐 **Multilingual Support** | Supports 10+ Indian languages via IndicTrans2 |
-| 💬 **WhatsApp Bot** | Accessible via WhatsApp for MSME and rural outreach |
-| 🛡️ **Zero Hallucination** | Responses generated only from verified BIS documents |
-
----
-
-## 🏗️ System Architecture
+## Tech Stack
+ 
+| Layer | Technology |
+|-------|------------|
+| Frontend | React, HTML5, CSS3, JavaScript |
+| Backend | Python, FastAPI |
+| LLM | Llama 3, served locally via Ollama |
+| Retrieval | FAISS (Facebook AI Similarity Search) |
+ 
+### Frontend
+- **React** for the chat interface (session handling, message history, example-question chips, source citations)
+- **HTML / CSS / JavaScript** for markup, styling and client-side logic
+### Backend
+- **Python** as the core language for the RAG pipeline
+- **FastAPI** for the API layer between the UI and the retrieval/LLM components
+### AI / LLM
+- **Llama 3** for answer generation from retrieved context
+- **Ollama** as the local inference runtime, so no external LLM API is required
+### Data / RAG
+- **FAISS** for vector similarity search over indexed BIS documents
+- Retrieval-Augmented Generation flow: **Ask → Retrieve → Understand → Cite**
+## System Architecture
  
 ```mermaid
 flowchart LR
@@ -141,121 +146,83 @@ flowchart LR
 - **Modular:** frontend, retrieval and LLM layers can be swapped or upgraded independently.
 - **Grounded answers:** responses are generated from retrieved BIS excerpts and returned with IS-number and page-level source references.
 - **Users served:** manufacturers, retail consumers and BIS staff through a single interface.
+## Project Structure
  
 ```
-
----
-
-## Tech Stack
- 
-| Layer | Technology |
-|-------|------------|
-| Frontend | React, HTML5, CSS3, JavaScript |
-| Backend | Python, FastAPI |
-| LLM | Llama 3, served locally via Ollama |
-| Retrieval | FAISS (Facebook AI Similarity Search) |
- 
-### Frontend
-- **React** for the chat interface (session handling, message history, example-question chips, source citations)
-- **HTML / CSS / JavaScript** for markup, styling and client-side logic
-### Backend
-- **Python** as the core language for the RAG pipeline
-- **FastAPI** for the API layer between the UI and the retrieval/LLM components
-### AI / LLM
-- **Llama 3** for answer generation from retrieved context
-- **Ollama** as the local inference runtime, so no external LLM API is required
-### Data / RAG
-- **FAISS** for vector similarity search over indexed BIS documents
-- Retrieval-Augmented Generation flow: **Ask → Retrieve → Understand → Cite**
-## Architecture
- 
-```
-React UI  →  FastAPI  →  FAISS retriever  →  Llama 3 (Ollama)  →  Cited answer
-                              ↑
-                         BIS data
-                (standards, labs, QCOs, etc.)
-```
- 
-## Design Notes
-- **Fully offline / air-gapped:** every component runs locally with no external API dependency.
-- **Modular:** frontend, retrieval and LLM layers can be swapped or upgraded independently.
-- **Grounded answers:** responses are generated from retrieved BIS excerpts and returned with IS-number and page-level source references.
- 
-
----
-
-## 📁 Project Structure
-
-```
-bis-saathi/
-│
-├── backend/                        # FastAPI backend
-│   ├── main.py                     # Entry point
-│   ├── routers/
-│   │   ├── chat.py                 # /chat endpoint
-│   │   ├── labs.py                 # /labs endpoint
-│   │   └── standards.py            # /standards endpoint
-│   ├── services/
-│   │   ├── rag_pipeline.py         # Core RAG logic
-│   │   ├── intent_classifier.py    # Query intent detection
-│   │   ├── translator.py           # IndicTrans2 wrapper
-│   │   └── citation_builder.py     # Source citation generator
-│   ├── models/
-│   │   └── schemas.py              # Pydantic models
-│   └── requirements.txt
-│
-├── frontend/                       # React.js frontend
+bis-sahayta/
+├── frontend/                     # React app
 │   ├── public/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── ChatWindow.jsx
-│   │   │   ├── MessageBubble.jsx
-│   │   │   ├── LabFinder.jsx
+│   │   │   ├── ChatWindow.jsx        # message list, input, example questions
+│   │   │   ├── SourceCard.jsx        # IS number / page citations
+│   │   │   ├── GuideMe.jsx           # product questionnaire → roadmap report
+│   │   │   ├── FileUpload.jsx        # document / image upload
 │   │   │   └── LanguageSelector.jsx
-│   │   ├── pages/
-│   │   │   ├── Home.jsx
-│   │   │   └── Admin.jsx
-│   │   └── App.jsx
+│   │   ├── services/
+│   │   │   └── api.js                # calls to the FastAPI backend
+│   │   ├── App.jsx
+│   │   └── index.js
 │   └── package.json
 │
-├── data/                           # BIS Knowledge Base
-│   ├── raw_pdfs/                   # Downloaded BIS PDFs
-│   ├── processed_text/             # Extracted text files
-│   ├── chunks/                     # Chunked documents (JSON)
-│   └── vector_store/               # FAISS index files
+├── backend/                      # Python + FastAPI
+│   ├── app/
+│   │   ├── main.py                   # FastAPI entry point
+│   │   ├── api/
+│   │   │   ├── chat.py               # chat endpoint
+│   │   │   ├── guide.py              # Guide Me endpoint
+│   │   │   └── upload.py             # file upload endpoint
+│   │   ├── rag/
+│   │   │   ├── retriever.py          # FAISS search
+│   │   │   ├── generator.py          # Llama 3 (Ollama) calls
+│   │   │   ├── prompts.py            # prompt templates
+│   │   │   └── citations.py          # maps excerpts to IS number + page
+│   │   ├── memory/
+│   │   │   └── session.py            # conversation history per session
+│   │   └── config.py
+│   └── requirements.txt
 │
-├── ml/                             # ML & Data Engineering
-│   ├── data_pipeline/
-│   │   ├── scraper.py              # BIS document downloader
-│   │   ├── pdf_extractor.py        # PDF → text conversion
-│   │   └── chunker.py              # Text chunking with metadata
-│   ├── embeddings/
-│   │   ├── embed_documents.py      # Generate & store embeddings
-│   │   └── query_engine.py         # Vector search interface
-│   └── notebooks/
-│       └── rag_poc.ipynb           # Proof of concept notebook
+├── ingestion/                    # offline pipeline: BIS docs → FAISS index
+│   ├── parse_documents.py
+│   ├── chunk.py
+│   ├── embed.py
+│   └── build_index.py
 │
-├── whatsapp_bot/                   # WhatsApp integration
-│   ├── bot.py
-│   └── webhook.py
+├── data/
+│   ├── raw/                          # source BIS documents
+│   ├── processed/                    # chunks + metadata
+│   └── faiss_index/                  # generated vector index
 │
-├── docs/                           # Documentation
-│   ├── architecture.md
-│   ├── api_reference.md
-│   └── data_sources.md
-│
-├── .github/
-│   └── workflows/
-│       └── ci.yml                  # GitHub Actions CI/CD
-│
-├── docker-compose.yml
-├── Dockerfile
-├── .env.example
-├── .gitignore
+├── docs/                         # diagrams, screenshots
 └── README.md
 ```
+ 
+### Directory Roles
+ 
+| Directory | Purpose |
+|-----------|---------|
+| `frontend/` | React chat UI, Guide Me flow, upload and language controls |
+| `backend/app/api/` | FastAPI route handlers |
+| `backend/app/rag/` | Retrieval, generation, prompts and citation logic |
+| `backend/app/memory/` | Per-session conversation memory for follow-up questions |
+| `ingestion/` | Offline scripts that parse, chunk, embed and index BIS documents |
+| `data/` | Raw documents, processed chunks and the FAISS index |
+ 
+## ✨ Key Features
+
+| Feature | Description |
+|---|---|
+| 📖 **Standard Lookup** | Find applicable Indian Standards by product description |
+| 🏆 **Certification Guidance** | Step-by-step guidance on ISI, CRS, FMCS, and other BIS schemes |
+| 🥇 **Hallmarking Info** | Explain BIS hallmarking process and how to verify jewellery |
+| 🔬 **Lab Finder** | Locate BIS-recognized testing laboratories by state and sector |
+| 📜 **Source Citations** | Every answer cites the specific IS standard, clause, and document |
+| 🌐 **Multilingual Support** | Supports 10+ Indian languages via IndicTrans2 |
+| 💬 **WhatsApp Bot** | Accessible via WhatsApp for MSME and rural outreach |
+| 🛡️ **Zero Hallucination** | Responses generated only from verified BIS documents |
 
 ---
+
 
 ## 🚀 Getting Started
 
