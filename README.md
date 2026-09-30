@@ -1,6 +1,8 @@
 # 🇮🇳 BIS Sahayta — AI-Powered Intelligent Assistant for Indian Standards & BIS Services
 
 > **Smart India Hackathon 2026 | Problem Statement ID: 26107**
+> ![Team Legion VI Logo](<img width="2000" height="2000" alt="1" src="https://github.com/user-attachments/assets/962e5ae7-24db-4e1e-ab49-21c44fed1bc2" />
+)
 > Ministry of Consumer Affairs, Food & Public Distribution | Department of Consumer Affairs (DoCA)
 > Category: Software | Theme: Smart Automation
 
