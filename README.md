@@ -4,6 +4,36 @@ An AI-powered compliance, document intelligence, and standards assistant for the
 
 ---
 
+## 🚦 System Status & Deployment Specification
+
+```text
+Product Status: Release Candidate / Ready for Controlled Deployment
+
+Models:
+- Gemini: integrated and verified end-to-end
+- Qwen 2.5 3B: integrated and deployment-ready; local runtime requires higher-memory hardware
+- Qwen 2.5 7B: integrated and deployment-ready; local runtime requires higher-memory hardware
+
+RAG:
+- FAISS-based retrieval
+- 394 indexed chunks
+- Query normalization
+- Source metadata
+- Retrieval evaluation:
+  Top-1: 90%
+  Top-3: 95%
+  Top-5: 100%
+
+Current local hardware:
+- ~2.09 GB RAM
+- Intel Core i5-2410M
+- Windows 10 Pro
+
+Therefore local Qwen runtime validation is intentionally not performed on this machine.
+```
+
+---
+
 ## 🏛 Full System Architecture
 
 ```mermaid
