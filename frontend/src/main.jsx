@@ -1219,8 +1219,8 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
               aria-label="AI model"
             >
               {['auto', 'gemini', 'qwen-3b', 'qwen-7b'].map(key => (
-                <option key={key} value={key} disabled={isModelDisabled(key)}>
-                  {MODEL_LABELS[key]}{isModelDisabled(key) ? ' (unavailable)' : ''}
+                <option key={key} value={key}>
+                  {MODEL_LABELS[key]} {key === 'auto' ? '' : (isModelDisabled(key) ? '○ Offline' : '● Available')}
                 </option>
               ))}
             </select>

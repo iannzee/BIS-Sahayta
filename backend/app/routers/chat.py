@@ -295,7 +295,7 @@ async def chat(body: ChatRequest):
     # 6. Check response cache
     reply_en = None
     _rag_fp = hashlib.sha1("".join(rag_texts).encode("utf-8")).hexdigest()[:12]
-    cache_key = make_cache_key(f"{message_en}_{body.style}_{_rag_fp}", intent.value, prefix="chat")
+    cache_key = make_cache_key(f"{message_en}_{body.style}_{_rag_fp}_{body.model}", intent.value, prefix="chat")
     if not history and not session_context_str:
         cached = get_cache().get(cache_key)
         if cached:
