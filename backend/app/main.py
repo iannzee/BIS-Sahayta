@@ -17,8 +17,12 @@ from app.core.exceptions import (
 from app.core.middleware import RequestTracingAndAuthMiddleware
 from app.core.config import settings
 
+log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
+if settings.DEBUG:
+    log_level = logging.DEBUG
+
 logging.basicConfig(
-    level=logging.DEBUG if settings.DEBUG else logging.INFO,
+    level=log_level,
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
 )
 logger = logging.getLogger(__name__)
@@ -71,7 +75,7 @@ app.add_exception_handler(Exception, global_exception_handler)
 app.add_middleware(RequestTracingAndAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

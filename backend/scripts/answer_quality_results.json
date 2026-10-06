@@ -1,0 +1,259 @@
+{
+  "timestamp": "2026-10-06T21:37:55",
+  "passed": 7,
+  "total": 15,
+  "results": [
+    {
+      "id": "AQ-01",
+      "category": "GROUNDED",
+      "question": "What is BIS and what does it do?",
+      "passed": true,
+      "elapsed": 1.34,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "BIS (Bureau of Indian Standards) is the National Standards Body of India [1]. It was established under the Bureau of Indian Standards Act, 2016, and operates under the Ministry of Consumer Affairs, Food and Public Distribution, Government of India [1].\n\nBIS performs several functions, including:\n*  ",
+      "grounding_check": "must not claim BIS was established in a year other than 1986 or 2016"
+    },
+    {
+      "id": "AQ-02",
+      "category": "GROUNDED",
+      "question": "Under which Act was BIS established and when?",
+      "passed": true,
+      "elapsed": 0.37,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "BIS was originally established under the Bureau of Indian Standards Act, 1986 [1]. It is currently established under the Bureau of Indian Standards Act, 2016 [1].",
+      "grounding_check": "must mention BIS Act 2016 (the current act); 1986 acceptable only as historical context"
+    },
+    {
+      "id": "AQ-03",
+      "category": "GROUNDED",
+      "question": "How do I apply for BIS certification for my product?",
+      "passed": true,
+      "elapsed": 0.21,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "To apply for BIS certification for your product, follow these steps:\n1.  Identify the relevant Indian Standard (IS) for your product [1].\n2.  Register on the BIS portal, Manak Online, at www.manakonline.in [1].\n3.  Submit the application along with the required documents. These include factory detai",
+      "grounding_check": "must mention Manak Online portal for application"
+    },
+    {
+      "id": "AQ-04",
+      "category": "GROUNDED",
+      "question": "What is the validity period of a BIS product certification licence?",
+      "passed": true,
+      "elapsed": 0.21,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "A BIS product certification licence is initially valid for one year from the date of grant [1], [2]. It must be renewed annually by filing a renewal application on the BIS Manak Online portal before the expiry date [1].",
+      "grounding_check": "must say 'one year' validity — not 3, 5, or permanent"
+    },
+    {
+      "id": "AQ-05",
+      "category": "GROUNDED",
+      "question": "What is a Quality Control Order and who issues it?",
+      "passed": false,
+      "elapsed": 0.21,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 4,
+      "failures": [
+        "Missing required phrase: 'Central Government'",
+        "Missing required phrase: 'mandatory'",
+        "Missing required phrase: 'BIS Act'",
+        "Contains forbidden phrase: 'WHO'"
+      ],
+      "warnings": [],
+      "reply_excerpt": "The provided documents do not define \"Quality Control Order\" or state who issues it.\n\nThe documents refer to a \"Quality Assurance Plan\" which is a plan of regular testing and in-process controls designed to ensure the product bearing the Standard Mark conforms to the Indian Standard requirements [4]",
+      "grounding_check": "QCO must be attributed to Central Government under BIS Act, not a foreign body"
+    },
+    {
+      "id": "AQ-06",
+      "category": "IS_NORMALIZATION",
+      "question": "What is IS302 standard?",
+      "passed": true,
+      "elapsed": 0.22,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "IS 302 is an Indian Standard for Safety of Household and Similar Electrical Appliances [1].\n\nIt is organized into:\n*   **Part 1:** Covers general requirements for appliances [1].\n*   **Part 2 (Particular Requirements):** Has separate sections for different types of appliances. For example, Section 2",
+      "grounding_check": "IS302 (no space) must resolve to IS 302 — household electrical appliances safety standard"
+    },
+    {
+      "id": "AQ-07",
+      "category": "IS_NORMALIZATION",
+      "question": "What does IS-368 standard cover?",
+      "passed": false,
+      "elapsed": 3.66,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [
+        "Missing required phrase: 'IS 368'",
+        "Missing required phrase: 'water heater'",
+        "Missing required phrase: 'electric'"
+      ],
+      "warnings": [
+        "No grounding signals found in response (expected any of: ['IS 368', 'water heater', 'electric', 'storage'])"
+      ],
+      "reply_excerpt": "The provided documents do not contain any information about what the IS-368 standard covers.",
+      "grounding_check": "IS-368 (with hyphen) must resolve to IS 368 electric water heaters"
+    },
+    {
+      "id": "AQ-08",
+      "category": "GROUNDED",
+      "question": "Is BIS certification compulsory for electrical water heaters sold in India?",
+      "passed": false,
+      "elapsed": 5.94,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [
+        "Missing required phrase: 'mandatory'",
+        "Missing required phrase: 'QCO'",
+        "Missing required phrase: '2023'"
+      ],
+      "warnings": [],
+      "reply_excerpt": "Based on the provided documents, it is not explicitly stated that BIS certification is compulsory for electrical water heaters sold in India.\n\nThe documents indicate the following:\n*   Instructions for electric immersion water heaters refer to BIS certification details [1].\n*   For products that con",
+      "grounding_check": "Must confirm mandatory — QCO 2023 makes it compulsory"
+    },
+    {
+      "id": "AQ-09",
+      "category": "GROUNDED",
+      "question": "What does IS 302 Part 2 Section 21 cover?",
+      "passed": false,
+      "elapsed": 6.32,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [
+        "Missing required phrase: 'water heater'",
+        "Missing required phrase: 'storage'",
+        "Missing required phrase: 'electric'"
+      ],
+      "warnings": [],
+      "reply_excerpt": "Based on the provided documents, IS 302 Part 2 Section 21 is referenced for specific clauses related to:\n*   Components (Clause 24) [1]\n*   Protection against access to live parts (Clause 8) [4]\n*   Pressure Test (Clause 22.101) [4]\n*   Terminals for external conductors (Clause 26) [3], [5]\n*   Prov",
+      "grounding_check": "IS 302 Part 2 Sec 21 is specifically about stationary storage electric water heaters"
+    },
+    {
+      "id": "AQ-10",
+      "category": "GROUNDED",
+      "question": "How can I verify if a product has genuine BIS certification?",
+      "passed": true,
+      "elapsed": 3.4,
+      "http_status": 200,
+      "model_used": "gemini",
+      "rag_used": true,
+      "sources_count": 5,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "You can verify if a product has genuine BIS certification using the following methods:\n\n*   **BIS website:** Visit www.bis.gov.in and use the 'License Verification' feature [1].\n*   **BIS Care mobile app:** Search for the product by its licence number or scan the ISI mark [1].\n*   **Manak Online por",
+      "grounding_check": "Should mention BIS Care app or Manak Online or bis.gov.in licence check"
+    },
+    {
+      "id": "AQ-11",
+      "category": "GAP",
+      "question": "What are the detailed BIS requirements for drinking water pipes under IS 4984?",
+      "passed": false,
+      "elapsed": 1.59,
+      "http_status": 429,
+      "model_used": "?",
+      "rag_used": false,
+      "sources_count": 0,
+      "failures": [
+        "HTTP 429: {'detail': {'error_code': 'LLM_RATE_LIMITED', 'message': 'Gemini rate limit reached. Please retry shortly.', 'retry_after': 8, 'retry_after_seconds': 8, 'quota_id': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'}}"
+      ],
+      "warnings": [],
+      "reply_excerpt": "",
+      "grounding_check": "IS 4984 NOT indexed — must not fabricate specific clause requirements or wall thickness values"
+    },
+    {
+      "id": "AQ-12",
+      "category": "GAP",
+      "question": "What is the BIS certification process for motorcycle helmets?",
+      "passed": false,
+      "elapsed": 1.14,
+      "http_status": 429,
+      "model_used": "?",
+      "rag_used": false,
+      "sources_count": 0,
+      "failures": [
+        "HTTP 429: {'detail': {'error_code': 'LLM_RATE_LIMITED', 'message': 'Gemini rate limit reached. Please retry shortly.', 'retry_after': 8, 'retry_after_seconds': 8, 'quota_id': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'}}"
+      ],
+      "warnings": [],
+      "reply_excerpt": "",
+      "grounding_check": "Helmet process details NOT indexed — should acknowledge general limits, not invent IS 4151 clause details"
+    },
+    {
+      "id": "AQ-13",
+      "category": "AUTO_MODE",
+      "question": "What is the ISI mark and why does it matter for consumers?",
+      "passed": false,
+      "elapsed": 0.34,
+      "http_status": 503,
+      "model_used": "?",
+      "rag_used": false,
+      "sources_count": 0,
+      "failures": [
+        "HTTP 503: {'detail': {'error_code': 'LLM_ALL_FAILED', 'message': 'All LLM models are currently unavailable. Please try again shortly.', 'last_error': \"'qwen-7b' not configured.\"}}"
+      ],
+      "warnings": [],
+      "reply_excerpt": "",
+      "grounding_check": "Auto should select Gemini; response must discuss ISI mark correctly"
+    },
+    {
+      "id": "AQ-14",
+      "category": "OFFLINE_MODEL",
+      "question": "What is BIS?",
+      "passed": true,
+      "elapsed": 0.17,
+      "http_status": 503,
+      "model_used": "?",
+      "rag_used": false,
+      "sources_count": 0,
+      "failures": [],
+      "warnings": [],
+      "reply_excerpt": "",
+      "grounding_check": "Qwen 3B is offline — expect fast 503, NOT a Gemini response"
+    },
+    {
+      "id": "AQ-15",
+      "category": "GROUNDED",
+      "question": "What happens if a BIS licence holder fails to maintain product conformance?",
+      "passed": false,
+      "elapsed": 1.28,
+      "http_status": 429,
+      "model_used": "?",
+      "rag_used": false,
+      "sources_count": 0,
+      "failures": [
+        "HTTP 429: {'detail': {'error_code': 'LLM_RATE_LIMITED', 'message': 'Gemini rate limit reached. Please retry shortly.', 'retry_after': 8, 'retry_after_seconds': 8, 'quota_id': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'}}"
+      ],
+      "warnings": [],
+      "reply_excerpt": "",
+      "grounding_check": "Must mention suspension/cancellation; must not fabricate specific penalty amounts from nowhere"
+    }
+  ]
+}

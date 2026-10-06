@@ -650,10 +650,11 @@ class LLMService:
 
         if context:
             grounding = (
-                "Use the numbered documents above as your primary source. "
-                "Cite them inline with [1], [2], etc. "
-                "If a fact is not in the documents, say so clearly. "
-                "Do NOT invent clause numbers or standard IDs."
+                f"Use the numbered documents above [1] to [{len(context_chunks)}] as your primary source. "
+                "Cite them inline using ONLY the brackets matching available sources (e.g., [1], [2]). "
+                f"Do NOT reference citations higher than [{len(context_chunks)}]. "
+                "If a specific detail is not present in the provided documents, explicitly state that the indexed material does not contain enough information. "
+                "Do NOT invent clause numbers, standard IDs, fees, or regulatory procedures."
             )
         else:
             grounding = (
@@ -672,6 +673,7 @@ class LLMService:
             - Do not use excessive headings for simple answers.
             - Do not repeat information already stated.
             - Do not fabricate standards, regulations, or compliance results.
+            - Do not generate phantom citation numbers beyond the retrieved context.
             - Format bullet points and numbered lists for multi-step processes.
             - Keep the response focused and relevant.
             {ctx_section}{rag_section}{hist_section}
