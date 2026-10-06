@@ -61,6 +61,7 @@ class _VectorStore:
             import faiss  # type: ignore
             import os
             os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+            os.environ["HF_HUB_OFFLINE"] = "1"
             from sentence_transformers import SentenceTransformer  # type: ignore
 
             self._index = faiss.read_index(str(index_file))

@@ -22,6 +22,33 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
 )
 logger = logging.getLogger(__name__)
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize RAG vector store and models
+    logger.info("Starting up: Initializing RAG vector store...")
+    import time
+    start = time.perf_counter()
+    try:
+        # Import inside try block so failures don't crash startup if RAG is optional
+        from app.services.rag_service import get_vector_store
+        
+        # Set offline mode to prevent Hugging Face Hub network validation delays
+        import os
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+        
+        # This will trigger torch and sentence_transformers import + model load
+        vs = get_vector_store()
+        logger.info(f"RAG initialization complete in {time.perf_counter() - start:.2f}s. Available: {vs.available}")
+    except Exception as e:
+        logger.error(f"RAG initialization failed: {e}")
+        
+    yield
+    
+    # Teardown logic
+    logger.info("Shutting down...")
 
 app = FastAPI(
     title="BIS Compliance & Intelligence Assistant API",
@@ -32,6 +59,7 @@ app = FastAPI(
     version=settings.VERSION,
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 # -- Exception Handlers
