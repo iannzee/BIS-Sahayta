@@ -42,10 +42,10 @@ def make_router(gemini_provider=None, local_cfg: dict | None = None) -> LLMRoute
         gemini_provider = mock_p
     router._gemini_provider = gemini_provider
 
-    # Build local provider map (qwen-3b, qwen-9b)
+    # Build local provider map (qwen-3b, qwen-7b)
     local_cfg = local_cfg or {}
     router._local = {}
-    for key in ("qwen-3b", "qwen-9b"):
+    for key in ("qwen-3b", "qwen-7b"):
         if key in local_cfg:
             router._local[key] = local_cfg[key]
         else:
@@ -116,7 +116,7 @@ def test_local_provider_unconfigured_marks_unavailable():
 
 def test_local_provider_blank_base_url_marks_unavailable():
     """Blank BASE_URL (the new default) must immediately mark the model unavailable."""
-    lp = LocalOpenAIProvider(key="qwen-9b", base_url="", model_name="qwen2.5:7b", api_key="")
+    lp = LocalOpenAIProvider(key="qwen-7b", base_url="", model_name="qwen2.5:7b", api_key="")
     assert lp.available is False
 
 
@@ -184,7 +184,7 @@ async def test_gemini_429_falls_back_to_qwen3b():
 
 
 # ---------------------------------------------------------------------------
-# LLMRouter — Gemini + Qwen 3B both down → falls back to Qwen 9B
+# LLMRouter — Gemini + Qwen 3B both down → falls back to Qwen 7B
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
@@ -196,13 +196,13 @@ async def test_gemini_and_qwen3b_fail_falls_back_to_qwen9b():
         "qwen-3b",
         HTTPException(status_code=503, detail={"error_code": "LLM_PROVIDER_OFFLINE", "message": "offline"}),
     )
-    qwen9b = _make_local("qwen-9b", "Qwen 9B answer")
-    router = make_router(gemini_provider=gemini, local_cfg={"qwen-3b": qwen3b, "qwen-9b": qwen9b})
+    qwen9b = _make_local("qwen-7b", "Qwen 7B answer")
+    router = make_router(gemini_provider=gemini, local_cfg={"qwen-3b": qwen3b, "qwen-7b": qwen9b})
 
     result = await router.generate("question", model="auto")
 
-    assert result["text"] == "Qwen 9B answer"
-    assert result["model_used"] == "qwen-9b"
+    assert result["text"] == "Qwen 7B answer"
+    assert result["model_used"] == "qwen-7b"
     assert result["fallback_used"] is True
 
 
@@ -220,10 +220,10 @@ async def test_all_models_fail_raises_503():
         HTTPException(status_code=503, detail={"error_code": "LLM_PROVIDER_OFFLINE", "message": "offline"}),
     )
     qwen9b = _make_local(
-        "qwen-9b",
+        "qwen-7b",
         HTTPException(status_code=504, detail={"error_code": "LLM_TIMEOUT", "message": "timeout"}),
     )
-    router = make_router(gemini_provider=gemini, local_cfg={"qwen-3b": qwen3b, "qwen-9b": qwen9b})
+    router = make_router(gemini_provider=gemini, local_cfg={"qwen-3b": qwen3b, "qwen-7b": qwen9b})
 
     with pytest.raises(HTTPException) as exc_info:
         await router.generate("question", model="auto")
@@ -265,13 +265,13 @@ async def test_explicit_qwen3b_success():
 @pytest.mark.asyncio
 async def test_explicit_qwen9b_success():
     gemini = _make_gemini("should not be called")
-    qwen9b = _make_local("qwen-9b", "Qwen 9B explicit")
-    router = make_router(gemini_provider=gemini, local_cfg={"qwen-9b": qwen9b})
+    qwen9b = _make_local("qwen-7b", "Qwen 7B explicit")
+    router = make_router(gemini_provider=gemini, local_cfg={"qwen-7b": qwen9b})
 
-    result = await router.generate("q", model="qwen-9b")
+    result = await router.generate("q", model="qwen-7b")
 
-    assert result["text"] == "Qwen 9B explicit"
-    assert result["model_used"] == "qwen-9b"
+    assert result["text"] == "Qwen 7B explicit"
+    assert result["model_used"] == "qwen-7b"
     assert result["fallback_used"] is False
     gemini.complete.assert_not_called()
 
@@ -316,15 +316,15 @@ async def test_explicit_model_failure_no_fallback():
         "qwen-3b",
         HTTPException(status_code=503, detail={"error_code": "LLM_PROVIDER_OFFLINE", "message": "Qwen 3B offline"}),
     )
-    qwen9b = _make_local("qwen-9b", "Qwen 9B response")
-    router = make_router(gemini_provider=gemini, local_cfg={"qwen-3b": qwen3b, "qwen-9b": qwen9b})
+    qwen9b = _make_local("qwen-7b", "Qwen 7B response")
+    router = make_router(gemini_provider=gemini, local_cfg={"qwen-3b": qwen3b, "qwen-7b": qwen9b})
 
     with pytest.raises(HTTPException) as exc_info:
         await router.generate("q", model="qwen-3b")
 
     assert exc_info.value.status_code == 503
     assert exc_info.value.detail["error_code"] == "LLM_PROVIDER_OFFLINE"
-    # Neither Gemini nor Qwen 9B should have been called
+    # Neither Gemini nor Qwen 7B should have been called
     gemini.complete.assert_not_called()
     qwen9b.complete.assert_not_called()
 
@@ -391,15 +391,15 @@ def test_model_status_gemini_in_cooldown():
 
 
 def test_model_status_includes_qwen_models():
-    """model_status must include qwen-3b and qwen-9b entries."""
+    """model_status must include qwen-3b and qwen-7b entries."""
     router = make_router()
     statuses = router.model_status()
     keys = [s["key"] for s in statuses]
     assert "qwen-3b" in keys
-    assert "qwen-9b" in keys
+    assert "qwen-7b" in keys
     # Labels should reflect model size
     qwen3b = next(s for s in statuses if s["key"] == "qwen-3b")
-    qwen9b = next(s for s in statuses if s["key"] == "qwen-9b")
+    qwen9b = next(s for s in statuses if s["key"] == "qwen-7b")
     assert "3B" in qwen3b["label"] or "3b" in qwen3b["label"].lower()
     assert "9B" in qwen9b["label"] or "9b" in qwen9b["label"].lower()
 

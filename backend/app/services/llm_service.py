@@ -290,7 +290,7 @@ class LocalOpenAIProvider(LLMProvider):
 # LLMRouter — circuit breaker + semaphore + auto-fallback
 # ---------------------------------------------------------------------------
 
-ModelKey = Literal["auto", "gemini", "qwen-3b", "qwen-9b"]
+ModelKey = Literal["auto", "gemini", "qwen-3b", "qwen-7b"]
 
 _FALLBACK_STATUSES = {429, 502, 503, 504}  # statuses that trigger fallback
 _FALLBACK_CODES = {
@@ -319,7 +319,7 @@ class LLMRouter:
       auto     — uses LLM_DEFAULT_MODEL, then LLM_FALLBACK_ORDER chain.
       gemini   — Google Gemini (cloud). Circuit-breaker on 429/quota.
       qwen-3b  — Qwen 2.5 3B via OpenAI-compatible local endpoint.
-      qwen-9b  — Qwen 2.5 7B/9B via OpenAI-compatible local endpoint.
+      qwen-7b  — Qwen 2.5 7B/9B via OpenAI-compatible local endpoint.
 
     Explicit model selection: error on failure (no silent fallback).
     Auto mode: primary model first, then fallback chain.
@@ -342,7 +342,7 @@ class LLMRouter:
                     "Gemini will be treated as unavailable."
                 )
 
-        # ---- Local providers (Qwen 3B, Qwen 9B) ----
+        # ---- Local providers (Qwen 3B, Qwen 7B) ----
         # Blank BASE_URL defaults to "" = _configured=False = instantly skipped.
         # This prevents the 30s connection timeout on every auto-fallback attempt
         # when local models are not running.
@@ -353,11 +353,11 @@ class LLMRouter:
                 model_name=settings.QWEN3B_MODEL_NAME,
                 api_key=settings.QWEN3B_API_KEY,
             ),
-            "qwen-9b": LocalOpenAIProvider(
-                key="qwen-9b",
-                base_url=settings.QWEN9B_BASE_URL,
-                model_name=settings.QWEN9B_MODEL_NAME,
-                api_key=settings.QWEN9B_API_KEY,
+            "qwen-7b": LocalOpenAIProvider(
+                key="qwen-7b",
+                base_url=settings.QWEN7B_BASE_URL,
+                model_name=settings.QWEN7B_MODEL_NAME,
+                api_key=settings.QWEN7B_API_KEY,
             ),
         }
 
@@ -536,7 +536,7 @@ class LLMRouter:
         ]
         _labels = {
             "qwen-3b": "Qwen 2.5 3B (Local)",
-            "qwen-9b": "Qwen 2.5 9B (Local)",
+            "qwen-7b": "Qwen 2.5 9B (Local)",
         }
         for key, lp in self._local.items():
             records.append({

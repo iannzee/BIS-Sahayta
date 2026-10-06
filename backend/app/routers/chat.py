@@ -49,7 +49,7 @@ class ChatRequest(BaseModel):
     n_results: Optional[int] = Field(5, description="Number of RAG results")
     style: Optional[Literal["simple", "short", "technical"]] = Field("simple", description="Response style mode")
     document_id: Optional[str] = Field(None, description="Optional uploaded document ID to focus analysis/RAG on")
-    model: Optional[Literal["auto", "gemini", "qwen-3b", "qwen-9b"]] = Field(
+    model: Optional[Literal["auto", "gemini", "qwen-3b", "qwen-7b"]] = Field(
         "auto", description="LLM model to use. 'auto' tries Gemini first then falls back to Qwen 3B/9B."
     )
 

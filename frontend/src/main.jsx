@@ -200,7 +200,7 @@ function App() {
   const [selectedModel, setSelectedModel] = useState(() => {
     const stored = localStorage.getItem('bis-model') || 'auto';
     // Reset stale values from previous model key scheme (gemma4, qwen)
-    const validKeys = ['auto', 'gemini', 'qwen-3b', 'qwen-9b'];
+    const validKeys = ['auto', 'gemini', 'qwen-3b', 'qwen-7b'];
     return validKeys.includes(stored) ? stored : 'auto';
   });
   const [availableModels, setAvailableModels] = useState([]);
@@ -1148,7 +1148,7 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
     auto: 'Auto',
     gemini: 'Gemini',
     'qwen-3b': 'Qwen 3B',
-    'qwen-9b': 'Qwen 9B',
+    'qwen-7b': 'Qwen 7B',
   };
 
   const modelAvailMap = Object.fromEntries((availableModels || []).map(m => [m.key, m.available]));
@@ -1218,7 +1218,7 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
               disabled={isLoading}
               aria-label="AI model"
             >
-              {['auto', 'gemini', 'qwen-3b', 'qwen-9b'].map(key => (
+              {['auto', 'gemini', 'qwen-3b', 'qwen-7b'].map(key => (
                 <option key={key} value={key} disabled={isModelDisabled(key)}>
                   {MODEL_LABELS[key]}{isModelDisabled(key) ? ' (unavailable)' : ''}
                 </option>

@@ -37,12 +37,12 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3"
 
-    # Multi-model LLM routing (Gemini + Qwen 3B + Qwen 9B)
+    # Multi-model LLM routing (Gemini + Qwen 3B + Qwen 7B)
     # PERFORMANCE NOTE: BASE_URL defaults are intentionally blank.
     # A non-empty URL with an unreachable server causes a full 30s timeout on every request.
     # Leave blank (or unset) to immediately mark a model as unavailable without any network wait.
-    LLM_DEFAULT_MODEL: str = "gemini"              # auto | gemini | qwen-3b | qwen-9b
-    LLM_FALLBACK_ORDER: str = "qwen-3b,qwen-9b"   # comma-separated fallback chain
+    LLM_DEFAULT_MODEL: str = "gemini"              # auto | gemini | qwen-3b | qwen-7b
+    LLM_FALLBACK_ORDER: str = "qwen-3b,qwen-7b"   # comma-separated fallback chain
     LLM_REQUEST_TIMEOUT_SECONDS: int = 30          # local model HTTP timeout (seconds)
     LLM_LOCAL_MAX_CONCURRENCY: int = 2             # GPU semaphore (local models only)
     LLM_COOLDOWN_SECONDS: int = 60                 # skip Gemini after 429 for N seconds
@@ -53,11 +53,11 @@ class Settings(BaseSettings):
     QWEN3B_MODEL_NAME: str = "qwen2.5:3b"
     QWEN3B_API_KEY: str = ""
 
-    # Qwen 9B — via OpenAI-compatible endpoint
+    # Qwen 7B — via OpenAI-compatible endpoint
     # Example with Ollama: ollama pull qwen2.5:7b && ollama serve
-    QWEN9B_BASE_URL: str = ""                  # blank = unavailable (no timeout hit)
-    QWEN9B_MODEL_NAME: str = "qwen2.5:7b"
-    QWEN9B_API_KEY: str = ""
+    QWEN7B_BASE_URL: str = ""                  # blank = unavailable (no timeout hit)
+    QWEN7B_MODEL_NAME: str = "qwen2.5:7b"
+    QWEN7B_API_KEY: str = ""
 
     # Legacy Gemma4 vars (kept for backward compatibility — deprecated, use Qwen 3B/9B)
     GEMMA4_BASE_URL: str = ""
