@@ -198,12 +198,16 @@ function App() {
 
   // Model selector state
   const [selectedModel, setSelectedModel] = useState(() => {
-    const stored = localStorage.getItem('bis-model') || 'auto';
-    // Reset stale values from previous model key scheme (gemma4, qwen)
+    // Migrate from old key 'bis-model' to 'bis_selected_model'
+    const stored = localStorage.getItem('bis_selected_model')
+      || localStorage.getItem('bis-model')
+      || 'auto';
+    // Reset stale values from previous model key schemes (gemma4, qwen-9b, etc.)
     const validKeys = ['auto', 'gemini', 'qwen-3b', 'qwen-7b'];
     return validKeys.includes(stored) ? stored : 'auto';
   });
   const [availableModels, setAvailableModels] = useState([]);
+  const [modelsLoading, setModelsLoading] = useState(true);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -213,13 +217,17 @@ function App() {
   // Fetch available models on mount (for selector UI)
   useEffect(() => {
     apiFetch('/api/models')
-      .then(data => setAvailableModels(data.models || []))
-      .catch(() => {}); // silently ignore — selector degrades gracefully
+      .then(data => {
+        setAvailableModels(data.models || []);
+        setModelsLoading(false);
+      })
+      .catch(() => setModelsLoading(false)); // degrade gracefully
   }, []);
 
-  // Persist model selection
+  // Persist model selection with canonical key
   useEffect(() => {
-    localStorage.setItem('bis-model', selectedModel);
+    localStorage.setItem('bis_selected_model', selectedModel);
+    localStorage.removeItem('bis-model'); // clean up old key
   }, [selectedModel]);
 
   const fetchSessions = useCallback(async () => {
@@ -464,6 +472,7 @@ function App() {
               selectedModel={selectedModel}
               setSelectedModel={setSelectedModel}
               availableModels={availableModels}
+              modelsLoading={modelsLoading}
             />
           )}
 
@@ -1138,17 +1147,39 @@ function Home({ query, setQuery, send, nav, pendingFile, setPendingFile, isLoadi
 // ─────────────────────────────────────────────────────────────────────────────
 
 function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFile, setPendingFile, isLoading,
-               selectedModel, setSelectedModel, availableModels }) {
+               selectedModel, setSelectedModel, availableModels, modelsLoading }) {
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const [userScrolled, setUserScrolled] = useState(false);
+  const [modelPanelOpen, setModelPanelOpen] = useState(false);
+  const modelPanelRef = useRef(null);
 
-  // Model label helper
-  const MODEL_LABELS = {
-    auto: 'Auto',
-    gemini: 'Gemini',
-    'qwen-3b': 'Qwen 3B',
-    'qwen-7b': 'Qwen 7B',
+  // Model metadata — labels, descriptions, deployment type
+  const MODEL_META = {
+    auto: {
+      label: 'Auto',
+      description: 'Recommended',
+      detail: 'Picks the best available model automatically',
+      cloud: null,
+    },
+    gemini: {
+      label: 'Gemini',
+      description: 'Cloud · Fast · Best quality',
+      detail: 'Google Gemini — cloud inference, requires internet',
+      cloud: true,
+    },
+    'qwen-3b': {
+      label: 'Qwen 2.5 3B',
+      description: 'Local · Lightweight · Offline capable',
+      detail: 'Runs locally via Ollama — no cloud required',
+      cloud: false,
+    },
+    'qwen-7b': {
+      label: 'Qwen 2.5 7B',
+      description: 'Local · Higher quality · Offline capable',
+      detail: 'Runs locally via Ollama — no cloud required',
+      cloud: false,
+    },
   };
 
   const modelAvailMap = Object.fromEntries((availableModels || []).map(m => [m.key, m.available]));
@@ -1157,6 +1188,18 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
     if (!availableModels.length) return false; // still loading
     return modelAvailMap[key] === false;
   };
+
+  // Close model panel when clicking outside
+  useEffect(() => {
+    if (!modelPanelOpen) return;
+    const handler = (e) => {
+      if (modelPanelRef.current && !modelPanelRef.current.contains(e.target)) {
+        setModelPanelOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [modelPanelOpen]);
 
   // Auto-scroll to bottom when new messages arrive, unless user scrolled up
   useEffect(() => {
@@ -1210,22 +1253,66 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
             </button>
           ))}
         </div>
-        {setSelectedModel && (
-          <div className="model-selector" title="Select AI model">
-            <select
-              value={selectedModel || 'auto'}
-              onChange={e => setSelectedModel(e.target.value)}
-              disabled={isLoading}
-              aria-label="AI model"
-            >
-              {['auto', 'gemini', 'qwen-3b', 'qwen-7b'].map(key => (
-                <option key={key} value={key}>
-                  {MODEL_LABELS[key]} {key === 'auto' ? '' : (isModelDisabled(key) ? '○ Offline' : '● Available')}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        {setSelectedModel && (() => {
+          const current = MODEL_META[selectedModel] || MODEL_META.auto;
+          const available = selectedModel === 'auto' ? true : !isModelDisabled(selectedModel);
+          const isLoadingModels = modelsLoading;
+          return (
+            <div className="model-selector" ref={modelPanelRef}>
+              <button
+                className={`model-trigger ${modelPanelOpen ? 'open' : ''}`}
+                onClick={() => !isLoading && setModelPanelOpen(o => !o)}
+                disabled={isLoading}
+                title={current.detail}
+                aria-haspopup="listbox"
+                aria-expanded={modelPanelOpen}
+              >
+                {selectedModel !== 'auto' && !isLoadingModels && (
+                  <span className={`status-dot ${available ? 'online' : 'offline'}`} />
+                )}
+                <span className="model-trigger-label">{current.label}</span>
+                <span className="model-trigger-caret">▾</span>
+              </button>
+
+              {modelPanelOpen && (
+                <div className="model-panel" role="listbox" aria-label="Select AI model">
+                  {['auto', 'gemini', 'qwen-3b', 'qwen-7b'].map(key => {
+                    const m = MODEL_META[key];
+                    const avail = key === 'auto' ? true : (!isLoadingModels && modelAvailMap[key] !== false);
+                    const offline = key !== 'auto' && !isLoadingModels && modelAvailMap[key] === false;
+                    return (
+                      <button
+                        key={key}
+                        className={`model-option ${selectedModel === key ? 'selected' : ''} ${offline ? 'offline' : ''}`}
+                        role="option"
+                        aria-selected={selectedModel === key}
+                        onClick={() => { setSelectedModel(key); setModelPanelOpen(false); }}
+                      >
+                        <span className="model-option-left">
+                          {key !== 'auto' && (
+                            <span className={`status-dot ${offline ? 'offline' : 'online'}`} />
+                          )}
+                          <span className="model-option-name">{m.label}</span>
+                        </span>
+                        <span className="model-option-right">
+                          <span className="model-option-desc">{m.description}</span>
+                          {key !== 'auto' && !isLoadingModels && (
+                            <span className={`model-avail-badge ${offline ? 'offline' : 'online'}`}>
+                              {offline ? 'Offline' : 'Online'}
+                            </span>
+                          )}
+                          {isLoadingModels && key !== 'auto' && (
+                            <span className="model-avail-badge loading">…</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       <div
@@ -1357,14 +1444,23 @@ function MessageBubble({ message: m, onCopy, onRetry }) {
           </div>
         )}
 
-        {m.role === 'assistant' && !m.loading && m.modelUsed && (
-          <div className={`model-attribution ${m.fallbackUsed ? 'fallback' : ''}`}
-               title={m.fallbackReason || `Answered by ${m.modelUsed}`}>
-            {m.fallbackUsed
-              ? `↩ Fallback: ${m.modelUsed}`
-              : `⚡ ${m.modelUsed}`}
-          </div>
-        )}
+        {m.role === 'assistant' && !m.loading && m.modelUsed && (() => {
+          const MODEL_DISPLAY = {
+            'gemini': 'Gemini',
+            'qwen-3b': 'Qwen 2.5 3B',
+            'qwen-7b': 'Qwen 2.5 7B',
+            'mock': 'Mock (Dev)',
+          };
+          const displayName = MODEL_DISPLAY[m.modelUsed] || m.modelUsed;
+          return (
+            <div className={`model-attribution ${m.fallbackUsed ? 'fallback' : ''}`}
+                 title={m.fallbackReason || `Answered by ${displayName}`}>
+              {m.fallbackUsed
+                ? `Fallback: ${displayName}`
+                : `${displayName}`}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

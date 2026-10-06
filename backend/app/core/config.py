@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     QWEN7B_MODEL_NAME: str = "qwen2.5:7b"
     QWEN7B_API_KEY: str = ""
 
-    # Legacy Gemma4 vars (kept for backward compatibility — deprecated, use Qwen 3B/9B)
+    # Legacy Gemma4 vars (kept for backward env-file compatibility — deprecated, not used by router)
     GEMMA4_BASE_URL: str = ""
     GEMMA4_MODEL_NAME: str = "gemma3:4b"
     GEMMA4_API_KEY: str = ""

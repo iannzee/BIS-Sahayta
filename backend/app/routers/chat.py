@@ -50,7 +50,7 @@ class ChatRequest(BaseModel):
     style: Optional[Literal["simple", "short", "technical"]] = Field("simple", description="Response style mode")
     document_id: Optional[str] = Field(None, description="Optional uploaded document ID to focus analysis/RAG on")
     model: Optional[Literal["auto", "gemini", "qwen-3b", "qwen-7b"]] = Field(
-        "auto", description="LLM model to use. 'auto' tries Gemini first then falls back to Qwen 3B/9B."
+        "auto", description="LLM model to use. 'auto' tries Gemini first then falls back to Qwen 3B/7B."
     )
 
     @model_validator(mode="before")
@@ -302,7 +302,7 @@ async def chat(body: ChatRequest):
             logger.debug(f"Chat cache HIT: {cache_key}")
             reply_en = cached
 
-    # 7. LLM completion via router (supports Gemini → Gemma4 → Qwen fallback)
+    # 7. LLM completion via router (supports Gemini → Qwen 3B → Qwen 7B fallback)
     model_used = "mock"
     fallback_used = False
     fallback_reason: Optional[str] = None

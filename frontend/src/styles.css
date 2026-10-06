@@ -537,13 +537,14 @@ h2 { font-size: 25px; margin: 5px 0 0; letter-spacing: -.025em; }
   gap: 10px;
 }
 
-/* ── Model selector ──────────────────────────────────────────────────────── */
+/* ── Model selector — polished custom dropdown ───────────────────────────── */
 .model-selector {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
 }
 
+/* Legacy native select fallback (kept for safety) */
 .model-selector select {
   font-size: 12px;
   padding: 4px 8px;
@@ -554,34 +555,134 @@ h2 { font-size: 25px; margin: 5px 0 0; letter-spacing: -.025em; }
   cursor: pointer;
   transition: border-color 0.15s;
 }
+.model-selector select:hover:not(:disabled) { border-color: var(--accent, #2563eb); }
+.model-selector select:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.model-selector select:hover:not(:disabled) {
-  border-color: var(--accent, #2563eb);
+/* Trigger button */
+.model-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-surface, #fff);
+  color: var(--text-main, #1e293b);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+.model-trigger:hover:not(:disabled) { border-color: var(--accent, #2563eb); background: var(--bg-hover, #f8fafc); }
+.model-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
+.model-trigger.open { border-color: var(--accent, #2563eb); }
+.model-trigger-label { font-weight: 500; }
+.model-trigger-caret { font-size: 10px; opacity: 0.6; }
+
+/* Floating panel */
+.model-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 260px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  z-index: 200;
+  overflow: hidden;
+  padding: 4px;
 }
 
-.model-selector select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+/* Option rows */
+.model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  gap: 10px;
+  transition: background 0.12s;
 }
+.model-option:hover { background: var(--bg-hover, #f1f5f9); }
+.model-option.selected { background: #eff6ff; }
+.model-option.selected .model-option-name { color: var(--accent, #2563eb); font-weight: 600; }
+.model-option.offline { opacity: 0.75; }
+
+.model-option-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.model-option-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main, #1e293b);
+}
+.model-option-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.model-option-desc {
+  font-size: 10.5px;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+}
+
+/* Availability badges */
+.model-avail-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+}
+.model-avail-badge.online  { background: #dcfce7; color: #166534; }
+.model-avail-badge.offline { background: #fee2e2; color: #991b1b; }
+.model-avail-badge.loading { background: #f1f5f9; color: #64748b; }
+
+/* Status dot */
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.status-dot.online  { background: #22c55e; }
+.status-dot.offline { background: #ef4444; }
+
+/* Dark mode */
+.dark .model-trigger { background: var(--bg-surface, #1e293b); border-color: var(--border, #334155); color: var(--text-main, #f1f5f9); }
+.dark .model-trigger:hover:not(:disabled) { background: var(--bg-hover, #0f172a); }
+.dark .model-panel { background: var(--bg-surface, #1e293b); border-color: var(--border, #334155); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+.dark .model-option:hover { background: var(--bg-hover, #0f172a); }
+.dark .model-option.selected { background: #1e3a5f; }
+.dark .model-option.selected .model-option-name { color: #93c5fd; }
+.dark .model-option-name { color: var(--text-main, #f1f5f9); }
+.dark .model-avail-badge.online  { background: #14532d; color: #86efac; }
+.dark .model-avail-badge.offline { background: #450a0a; color: #fca5a5; }
+.dark .model-avail-badge.loading { background: #1e293b; color: #94a3b8; }
 
 /* ── Model attribution badge ─────────────────────────────────────────────── */
 .model-attribution {
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--text-muted, #64748b);
   display: inline-block;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
   background: var(--bg-hover, #f1f5f9);
   letter-spacing: 0.01em;
 }
-
-.model-attribution.fallback {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.dark .model-attribution.fallback {
-  background: #451a03;
-  color: #fcd34d;
-}
+.model-attribution.fallback { background: #fef3c7; color: #92400e; }
+.dark .model-attribution { background: #1e293b; color: #94a3b8; }
+.dark .model-attribution.fallback { background: #451a03; color: #fcd34d; }

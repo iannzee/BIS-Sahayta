@@ -168,10 +168,27 @@ class RAGService:
         return get_vector_store().available
 
     @staticmethod
+    def normalize_query(query: str) -> str:
+        """
+        Normalize IS standard number variants so retrieval works regardless of formatting.
+        Examples: 'IS302' → 'IS 302', 'IS-302-1' → 'IS 302-1', '302 standard' → 'IS 302'
+        """
+        import re
+        q = query.strip()
+        # IS302 → IS 302, IS302-1 → IS 302-1
+        q = re.sub(r'\bIS[-\s]?(\d)', r'IS \1', q, flags=re.IGNORECASE)
+        # "302 standard" → "IS 302 standard"
+        q = re.sub(r'\b(\d{3,5})\s+standard\b', r'IS \1 standard', q, flags=re.IGNORECASE)
+        # Collapse multiple spaces
+        q = re.sub(r'\s+', ' ', q)
+        return q
+
+    @staticmethod
     def retrieve(query: str, k: int = None) -> list[RetrievedChunk]:
         """Return top-k relevant document chunks for the query."""
         top_k = k or settings.RAG_TOP_K
-        return get_vector_store().search(query, k=top_k)
+        normalized = RAGService.normalize_query(query)
+        return get_vector_store().search(normalized, k=top_k)
 
     @staticmethod
     def retrieve_texts(query: str, k: int = None) -> list[str]:
@@ -182,3 +199,31 @@ class RAGService:
     def retrieve_with_metadata(query: str, k: int = None) -> list[dict]:
         """Returns list of dicts with text + metadata + score."""
         return [c.to_dict() for c in RAGService.retrieve(query, k=k)]
+
+    @staticmethod
+    def index_info() -> dict:
+        """Return lightweight metadata about the currently loaded index."""
+        vs = get_vector_store()
+        if not vs.available:
+            return {"available": False, "chunk_count": 0}
+        chunk_count = vs._index.ntotal if vs._index else 0
+        # Collect unique standards from metadata
+        standards: set = set()
+        if isinstance(vs._metadata, dict):
+            for m in vs._metadata.values():
+                s = m.get("is_number") or m.get("standard_id")
+                if s:
+                    standards.add(s)
+        elif isinstance(vs._metadata, list):
+            for m in vs._metadata:
+                if isinstance(m, dict):
+                    s = m.get("is_number") or m.get("standard_id")
+                    if s:
+                        standards.add(s)
+        return {
+            "available": True,
+            "chunk_count": chunk_count,
+            "standards_covered": sorted(standards),
+            "embedding_model": settings.EMBEDDING_MODEL,
+            "vectorstore_path": settings.VECTORSTORE_PATH,
+        }

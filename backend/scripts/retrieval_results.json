@@ -1,0 +1,255 @@
+{
+  "timestamp": "2026-10-06T21:08:22",
+  "results": [
+    {
+      "id": "gen-001",
+      "question": "What is BIS?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_OVERVIEW",
+      "top_chunk_score": 0.8256
+    },
+    {
+      "id": "gen-002",
+      "question": "What are the main functions of BIS?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_OVERVIEW",
+      "top_chunk_score": 0.7388
+    },
+    {
+      "id": "gen-003",
+      "question": "Under which Act does BIS operate?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_OVERVIEW",
+      "top_chunk_score": 0.7956
+    },
+    {
+      "id": "gen-004",
+      "question": "How do I contact BIS?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CONTACT",
+      "top_chunk_score": 0.7812
+    },
+    {
+      "id": "cert-001",
+      "question": "How do I apply for a BIS ISI mark licence?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CERTIFICATION",
+      "top_chunk_score": 0.8085
+    },
+    {
+      "id": "cert-002",
+      "question": "What is the validity of a BIS product certification licence?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CERTIFICATION",
+      "top_chunk_score": 0.8326
+    },
+    {
+      "id": "cert-003",
+      "question": "What happens during BIS surveillance of a licensee?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CERTIFICATION",
+      "top_chunk_score": 0.7903
+    },
+    {
+      "id": "cert-004",
+      "question": "What is the Manak Online portal used for?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_PORTAL",
+      "top_chunk_score": 0.7566
+    },
+    {
+      "id": "cert-005",
+      "question": "Can foreign manufacturers get BIS certification?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CERTIFICATION",
+      "top_chunk_score": 0.7274
+    },
+    {
+      "id": "cert-006",
+      "question": "How are BIS certification fees calculated?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CERTIFICATION",
+      "top_chunk_score": 0.8521
+    },
+    {
+      "id": "qco-001",
+      "question": "What is a Quality Control Order (QCO)?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_QCO",
+      "top_chunk_score": 0.7901
+    },
+    {
+      "id": "qco-002",
+      "question": "Is certification compulsory for electrical water heaters in India?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "IS 2082",
+      "top_chunk_score": 0.7361
+    },
+    {
+      "id": "qco-003",
+      "question": "Which products require mandatory BIS certification?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_COMPULSORY",
+      "top_chunk_score": 0.8253
+    },
+    {
+      "id": "std-001",
+      "question": "What is IS 302?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_STANDARDS",
+      "top_chunk_score": 0.4935
+    },
+    {
+      "id": "std-002",
+      "question": "Tell me about IS302 standard.",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_STANDARDS",
+      "top_chunk_score": 0.5487
+    },
+    {
+      "id": "std-003",
+      "question": "What does IS 302 Part 2 Section 21 cover?",
+      "expected_in_db": true,
+      "top1": false,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "IS 2082",
+      "top_chunk_score": 0.654
+    },
+    {
+      "id": "std-004",
+      "question": "What is the scope of IS 2082?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "IS 2082",
+      "top_chunk_score": 0.441
+    },
+    {
+      "id": "std-005",
+      "question": "What is IS 17150?",
+      "expected_in_db": true,
+      "top1": false,
+      "top3": false,
+      "top5": true,
+      "top_chunk_source": "IS 368",
+      "top_chunk_score": 0.4026
+    },
+    {
+      "id": "std-006",
+      "question": "What is IS-368?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "IS 368",
+      "top_chunk_score": 0.4357
+    },
+    {
+      "id": "con-001",
+      "question": "How can I verify if a product has genuine BIS certification?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CONSUMER",
+      "top_chunk_score": 0.9084
+    },
+    {
+      "id": "con-002",
+      "question": "How do I file a complaint about a fake ISI mark?",
+      "expected_in_db": true,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_CONSUMER",
+      "top_chunk_score": 0.5749
+    },
+    {
+      "id": "gap-001",
+      "question": "What are the requirements of IS 1367 for fasteners?",
+      "expected_in_db": false,
+      "top1": false,
+      "top3": false,
+      "top5": false,
+      "top_chunk_source": "IS 368",
+      "top_chunk_score": 0.4996
+    },
+    {
+      "id": "gap-002",
+      "question": "What is the BIS standard for drinking water pipes?",
+      "expected_in_db": false,
+      "top1": false,
+      "top3": false,
+      "top5": false,
+      "top_chunk_source": "IS 368",
+      "top_chunk_score": 0.5822
+    },
+    {
+      "id": "gap-003",
+      "question": "What is the BIS certification process for toys?",
+      "expected_in_db": false,
+      "top1": true,
+      "top3": true,
+      "top5": true,
+      "top_chunk_source": "BIS_COMPULSORY",
+      "top_chunk_score": 0.654
+    },
+    {
+      "id": "gap-004",
+      "question": "What is the IS standard for cement used in construction?",
+      "expected_in_db": false,
+      "top1": false,
+      "top3": false,
+      "top5": true,
+      "top_chunk_source": "IS 368",
+      "top_chunk_score": 0.4854
+    }
+  ]
+}

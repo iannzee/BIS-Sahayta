@@ -48,3 +48,13 @@ def list_models() -> dict:
 
     from app.core.config import settings
     return {"models": models, "default": settings.LLM_DEFAULT_MODEL}
+
+
+@router.get("/rag-info", summary="RAG index information")
+def rag_info() -> dict:
+    """
+    Returns metadata about the currently loaded RAG knowledge base index.
+    Useful for verifying which standards are indexed and the index version.
+    """
+    from app.services.rag_service import RAGService
+    return RAGService.index_info()
