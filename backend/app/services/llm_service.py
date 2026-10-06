@@ -290,7 +290,7 @@ class LocalOpenAIProvider(LLMProvider):
 # LLMRouter — circuit breaker + semaphore + auto-fallback
 # ---------------------------------------------------------------------------
 
-ModelKey = Literal["auto", "gemini", "gemma4", "qwen"]
+ModelKey = Literal["auto", "gemini", "qwen-3b", "qwen-9b"]
 
 _FALLBACK_STATUSES = {429, 502, 503, 504}  # statuses that trigger fallback
 _FALLBACK_CODES = {
@@ -315,28 +315,52 @@ class LLMRouter:
     """
     Routes LLM requests across Gemini and configured local models.
 
-    - auto:   Gemini first, then LLM_FALLBACK_ORDER.
-    - gemini/gemma4/qwen: explicit choice; returns error on failure (no silent fallback).
-    - Circuit breaker: skips Gemini for LLM_COOLDOWN_SECONDS after 429/quota errors.
-    - Concurrency limiter: semaphore on local models to protect the GPU.
+    Model keys:
+      auto     — uses LLM_DEFAULT_MODEL, then LLM_FALLBACK_ORDER chain.
+      gemini   — Google Gemini (cloud). Circuit-breaker on 429/quota.
+      qwen-3b  — Qwen 2.5 3B via OpenAI-compatible local endpoint.
+      qwen-9b  — Qwen 2.5 7B/9B via OpenAI-compatible local endpoint.
+
+    Explicit model selection: error on failure (no silent fallback).
+    Auto mode: primary model first, then fallback chain.
+    Circuit breaker: skips Gemini for LLM_COOLDOWN_SECONDS after 429/quota errors.
+    Semaphore: limits concurrent requests to local models (GPU protection).
     """
 
     def __init__(self) -> None:
-        # Build local provider map (never crash if unconfigured)
+        # ---- Gemini provider — stored directly (NOT via get_llm_provider factory) ----
+        # This fixes the bug where _call_gemini would use MockProvider when
+        # LLM_PROVIDER=mock, even if GEMINI_API_KEY is set. The router now
+        # manages its own GeminiProvider, isolated from the legacy factory.
+        self._gemini_provider: Optional[GeminiProvider] = None
+        if settings.GEMINI_API_KEY:
+            try:
+                self._gemini_provider = GeminiProvider()
+            except HTTPException as exc:
+                logger.warning(
+                    f"LLMRouter: GeminiProvider init failed ({exc.detail}) — "
+                    "Gemini will be treated as unavailable."
+                )
+
+        # ---- Local providers (Qwen 3B, Qwen 9B) ----
+        # Blank BASE_URL defaults to "" = _configured=False = instantly skipped.
+        # This prevents the 30s connection timeout on every auto-fallback attempt
+        # when local models are not running.
         self._local: dict[str, LocalOpenAIProvider] = {
-            "gemma4": LocalOpenAIProvider(
-                key="gemma4",
-                base_url=settings.GEMMA4_BASE_URL,
-                model_name=settings.GEMMA4_MODEL_NAME,
-                api_key=settings.GEMMA4_API_KEY,
+            "qwen-3b": LocalOpenAIProvider(
+                key="qwen-3b",
+                base_url=settings.QWEN3B_BASE_URL,
+                model_name=settings.QWEN3B_MODEL_NAME,
+                api_key=settings.QWEN3B_API_KEY,
             ),
-            "qwen": LocalOpenAIProvider(
-                key="qwen",
-                base_url=settings.QWEN_BASE_URL,
-                model_name=settings.QWEN_MODEL_NAME,
-                api_key=settings.QWEN_API_KEY,
+            "qwen-9b": LocalOpenAIProvider(
+                key="qwen-9b",
+                base_url=settings.QWEN9B_BASE_URL,
+                model_name=settings.QWEN9B_MODEL_NAME,
+                api_key=settings.QWEN9B_API_KEY,
             ),
         }
+
         # Semaphore shared across ALL local models (GPU protection)
         self._sem = asyncio.Semaphore(settings.LLM_LOCAL_MAX_CONCURRENCY)
         # Circuit breaker state for Gemini
@@ -359,9 +383,17 @@ class LLMRouter:
         self._gemini_cooldown_until = 0.0
 
     async def _call_gemini(self, prompt: str, system: str, max_tokens: int) -> str:
-        provider = get_llm_provider()  # existing singleton (GeminiProvider/Mock/Ollama)
+        """Call Gemini via the router's own GeminiProvider (not the legacy factory)."""
+        if self._gemini_provider is None:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "error_code": "LLM_NOT_CONFIGURED",
+                    "message": "Gemini is not configured. Set GEMINI_API_KEY in .env.",
+                },
+            )
         try:
-            result = await provider.complete(prompt, system=system, max_tokens=max_tokens)
+            result = await self._gemini_provider.complete(prompt, system=system, max_tokens=max_tokens)
             self._reset_gemini_circuit()
             return result
         except HTTPException as exc:
@@ -488,22 +520,28 @@ class LLMRouter:
         Return a list of model availability records (cached snapshot — no live ping).
         Used by GET /api/models.
         """
-        provider = get_llm_provider()
-        gemini_ok = isinstance(provider, GeminiProvider) and not self._gemini_in_cooldown()
+        gemini_configured = self._gemini_provider is not None
+        gemini_ok = gemini_configured and not self._gemini_in_cooldown()
         records = [
             {
                 "key": "gemini",
                 "label": "Gemini (Google)",
                 "available": gemini_ok,
-                "reason": "Circuit breaker active (rate limited)" if (isinstance(provider, GeminiProvider) and self._gemini_in_cooldown()) else (
-                    "Not configured" if not isinstance(provider, GeminiProvider) else None
+                "reason": (
+                    "Circuit breaker active (rate limited)"
+                    if (gemini_configured and self._gemini_in_cooldown())
+                    else ("GEMINI_API_KEY not set" if not gemini_configured else None)
                 ),
             }
         ]
+        _labels = {
+            "qwen-3b": "Qwen 2.5 3B (Local)",
+            "qwen-9b": "Qwen 2.5 9B (Local)",
+        }
         for key, lp in self._local.items():
             records.append({
                 "key": key,
-                "label": "Gemma 4" if key == "gemma4" else "Qwen",
+                "label": _labels.get(key, key),
                 "available": lp.available,
                 "reason": None if lp.available else "Not configured (set BASE_URL and MODEL_NAME in .env)",
             })

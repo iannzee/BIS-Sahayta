@@ -30,8 +30,16 @@ def isolate_env(tmp_path):
     # Reset LLM provider instance
     from app.services import llm_service
     llm_service._provider_instance = None
+    llm_service._llm_router = None  # force fresh router singleton on next request
     # Reload llm_service to pick up the new settings
     reload(llm_service)
+
+    # Inject MockProvider as the Gemini backend so integration tests get a
+    # working LLM response even though GEMINI_API_KEY is blank.
+    # (With the new architecture LLMRouter stores its own GeminiProvider;
+    #  without a key it leaves _gemini_provider=None → 503 for all chat tests.)
+    _router = llm_service.get_llm_router()
+    _router._gemini_provider = llm_service.MockProvider()
 
     # Reload session_db module to pick up the new SESSION_DB_PATH
     from app.services import session_db

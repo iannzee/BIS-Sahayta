@@ -197,9 +197,12 @@ function App() {
   const [pendingFile, setPendingFile] = useState(null); // { file, document_id, name, status }
 
   // Model selector state
-  const [selectedModel, setSelectedModel] = useState(
-    () => localStorage.getItem('bis-model') || 'auto'
-  );
+  const [selectedModel, setSelectedModel] = useState(() => {
+    const stored = localStorage.getItem('bis-model') || 'auto';
+    // Reset stale values from previous model key scheme (gemma4, qwen)
+    const validKeys = ['auto', 'gemini', 'qwen-3b', 'qwen-9b'];
+    return validKeys.includes(stored) ? stored : 'auto';
+  });
   const [availableModels, setAvailableModels] = useState([]);
 
   useEffect(() => {
@@ -1141,7 +1144,12 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
   const [userScrolled, setUserScrolled] = useState(false);
 
   // Model label helper
-  const MODEL_LABELS = { auto: 'Auto', gemini: 'Gemini', gemma4: 'Gemma 4', qwen: 'Qwen' };
+  const MODEL_LABELS = {
+    auto: 'Auto',
+    gemini: 'Gemini',
+    'qwen-3b': 'Qwen 3B',
+    'qwen-9b': 'Qwen 9B',
+  };
 
   const modelAvailMap = Object.fromEntries((availableModels || []).map(m => [m.key, m.available]));
   const isModelDisabled = (key) => {
@@ -1210,7 +1218,7 @@ function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFi
               disabled={isLoading}
               aria-label="AI model"
             >
-              {['auto', 'gemini', 'gemma4', 'qwen'].map(key => (
+              {['auto', 'gemini', 'qwen-3b', 'qwen-9b'].map(key => (
                 <option key={key} value={key} disabled={isModelDisabled(key)}>
                   {MODEL_LABELS[key]}{isModelDisabled(key) ? ' (unavailable)' : ''}
                 </option>
