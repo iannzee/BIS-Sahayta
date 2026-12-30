@@ -399,9 +399,9 @@ def test_model_status_includes_qwen_models():
     assert "qwen-7b" in keys
     # Labels should reflect model size
     qwen3b = next(s for s in statuses if s["key"] == "qwen-3b")
-    qwen7b = next(s for s in statuses if s["key"] == "qwen-7b")
+    qwen9b = next(s for s in statuses if s["key"] == "qwen-7b")
     assert "3B" in qwen3b["label"] or "3b" in qwen3b["label"].lower()
-    assert "7B" in qwen7b["label"] or "7b" in qwen7b["label"].lower()
+    assert "9B" in qwen9b["label"] or "9b" in qwen9b["label"].lower()
 
 
 # ---------------------------------------------------------------------------

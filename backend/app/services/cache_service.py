@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import time
 from typing import Any, Optional
 
 from app.core.config import settings
@@ -20,31 +19,14 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 class _InMemoryCache:
-    def __init__(self, max_entries: int = 1024) -> None:
-        self._store: dict[str, tuple[Any, float]] = {}
-        self._max_entries = max_entries
+    def __init__(self) -> None:
+        self._store: dict[str, Any] = {}
 
     def get(self, key: str) -> Optional[Any]:
-        entry = self._store.get(key)
-        if entry is None:
-            return None
-        value, expires_at = entry
-        if expires_at and time.monotonic() >= expires_at:
-            self._store.pop(key, None)
-            return None
-        return value
+        return self._store.get(key)
 
-    def set(self, key: str, value: Any, ttl: int = 300) -> None:
-        now = time.monotonic()
-        if len(self._store) >= self._max_entries:
-            expired = [k for k, (_, exp) in self._store.items() if exp and now >= exp]
-            for k in expired:
-                self._store.pop(k, None)
-            if len(self._store) >= self._max_entries:
-                oldest_key = next(iter(self._store))
-                self._store.pop(oldest_key, None)
-        expires_at = (now + ttl) if ttl and ttl > 0 else 0.0
-        self._store[key] = (value, expires_at)
+    def set(self, key: str, value: Any, ttl: int = 300) -> None:  # ttl ignored in-memory
+        self._store[key] = value
 
     def delete(self, key: str) -> None:
         self._store.pop(key, None)
@@ -64,12 +46,7 @@ class _InMemoryCache:
 class _RedisCache:
     def __init__(self, redis_url: str) -> None:
         import redis as redis_lib  # type: ignore
-        self._client = redis_lib.from_url(
-            redis_url,
-            decode_responses=True,
-            socket_connect_timeout=1.0,
-            socket_timeout=1.0,
-        )
+        self._client = redis_lib.from_url(redis_url, decode_responses=True)
         self._client.ping()  # raises if Redis is down
         logger.info(f"RedisCache connected to {redis_url}")
 

@@ -1,6 +1,6 @@
 # Local Models — Setup Guide
 
-> **TL;DR:** BIS Sahayta supports automatic fallback from Gemini to self-hosted open-weight models (`qwen-3b` and `qwen-7b`) when Gemini hits rate limits or quota errors. This document explains how to set them up. (`GEMMA4_*` variables are deprecated and kept only for backward env-file compatibility.)
+> **TL;DR:** BIS Sahayta supports automatic fallback from Gemini to self-hosted open-weight models (Gemma 4, Qwen) when Gemini hits rate limits or quota errors. This document explains how to set them up.
 
 ---
 
@@ -100,11 +100,11 @@ Set `GEMMA4_BASE_URL=http://localhost:8080/v1` in your `.env`.
 Add these to `backend/.env` (copy from `backend/.env.example`):
 
 ```dotenv
-# Which model to use by default: auto | gemini | qwen-3b | qwen-7b
+# Which model to use by default: auto | gemini | gemma4 | qwen
 LLM_DEFAULT_MODEL=gemini
 
 # Comma-separated fallback order when the primary model fails
-LLM_FALLBACK_ORDER=qwen-3b,qwen-7b
+LLM_FALLBACK_ORDER=gemma4,qwen
 
 # HTTP timeout for local model calls (seconds)
 LLM_REQUEST_TIMEOUT_SECONDS=30
@@ -115,15 +115,15 @@ LLM_LOCAL_MAX_CONCURRENCY=2
 # Skip Gemini for this many seconds after a 429/quota error
 LLM_COOLDOWN_SECONDS=60
 
-# Qwen 2.5 3B endpoint (Ollama OpenAI-compat)
-QWEN3B_BASE_URL=http://localhost:11434/v1
-QWEN3B_MODEL_NAME=qwen2.5:3b
-QWEN3B_API_KEY=        # leave blank for unauthenticated local server
+# Gemma 4 endpoint (Ollama OpenAI-compat)
+GEMMA4_BASE_URL=http://localhost:11434/v1
+GEMMA4_MODEL_NAME=gemma3:4b
+GEMMA4_API_KEY=        # leave blank for unauthenticated local server
 
-# Qwen 2.5 7B endpoint (Ollama OpenAI-compat)
-QWEN7B_BASE_URL=http://localhost:11434/v1
-QWEN7B_MODEL_NAME=qwen2.5:7b
-QWEN7B_API_KEY=        # leave blank for unauthenticated local server
+# Qwen endpoint (Ollama OpenAI-compat)
+QWEN_BASE_URL=http://localhost:11434/v1
+QWEN_MODEL_NAME=qwen2.5:7b
+QWEN_API_KEY=          # leave blank for unauthenticated local server
 ```
 
 > **If `GEMMA4_BASE_URL` or `GEMMA4_MODEL_NAME` are left blank** the model is silently marked as unavailable and skipped — the app never crashes at startup.

@@ -3,15 +3,20 @@ import { createRoot } from 'react-dom/client';
 import {
   Search, Plus, Sun, Moon, Settings, History, Compass, Paperclip, Mic, MicOff,
   Send, Menu, X, ChevronRight, ArrowLeft, Bookmark, MessageSquare, Trash2,
-  CheckCircle2, Volume2, VolumeX, Copy, FileText, AlertCircle, Loader2, Camera, ArrowUp,
-  Contrast
+  CheckCircle2, Volume2, VolumeX, Copy, FileText, AlertCircle, Loader2, Camera
 } from 'lucide-react';
 import './styles.css';
 import bisLogo from "./assets/bis.png";
 
 const API_KEY = import.meta.env.VITE_API_KEY || 'demo-key-123';
 
-const prompts = [];
+const prompts = [
+  'Understand a Standard',
+  'BIS Certification Scheme',
+  'Find Requirements',
+  'Check Documents',
+  'Testing & Lab Compliance'
+];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // API helpers
@@ -176,129 +181,16 @@ function MarkdownContent({ text }) {
 // App root
 // ─────────────────────────────────────────────────────────────────────────────
 
-const LAYOUT_STORAGE_KEY = 'bis-layout-v1';
-
-function readLayoutPositions() {
-  try {
-    const saved = localStorage.getItem(LAYOUT_STORAGE_KEY);
-    if (!saved) return { desktop: {}, mobile: {} };
-
-    const parsed = JSON.parse(saved);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-    console.error('Saved layout data is invalid; using the default layout.');
-  } catch (error) {
-    console.error('Failed to read saved layout:', error);
-  }
-  return { desktop: {}, mobile: {} };
-}
-
-function MovableItem({ as: Element = 'div', id, editing, positions, onPositionChange, className = '', children, ...elementProps }) {
-  const itemRef = useRef(null);
-  const dragRef = useRef(null);
-  const savedOffset = positions?.[id];
-  const offset = {
-    x: Number.isFinite(savedOffset?.x) ? savedOffset.x : 0,
-    y: Number.isFinite(savedOffset?.y) ? savedOffset.y : 0,
-  };
-  const [dragging, setDragging] = useState(false);
-
-  const startDrag = (event) => {
-    if (!editing || event.button !== 0 || !itemRef.current) return;
-    event.preventDefault();
-    const rect = itemRef.current.getBoundingClientRect();
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      rect,
-      offset,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDragging(true);
-  };
-
-  const moveItem = (event) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const deltaX = Math.min(
-      Math.max(event.clientX - drag.startX, 12 - drag.rect.left),
-      window.innerWidth - 12 - drag.rect.right
-    );
-    const deltaY = Math.min(
-      Math.max(event.clientY - drag.startY, 76 - drag.rect.top),
-      window.innerHeight - 12 - drag.rect.bottom
-    );
-    onPositionChange(id, drag.offset.x + deltaX, drag.offset.y + deltaY);
-  };
-
-  const finishDrag = (event) => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    setDragging(false);
-  };
-
-  const moveWithKeyboard = (event) => {
-    const directions = {
-      ArrowLeft: [-10, 0],
-      ArrowRight: [10, 0],
-      ArrowUp: [0, -10],
-      ArrowDown: [0, 10],
-    };
-    const direction = directions[event.key];
-    if (!editing || !direction || !itemRef.current) return;
-    event.preventDefault();
-    const rect = itemRef.current.getBoundingClientRect();
-    const step = event.shiftKey ? 40 : 10;
-    const deltaX = Math.min(
-      Math.max(direction[0] * (step / 10), 12 - rect.left),
-      window.innerWidth - 12 - rect.right
-    );
-    const deltaY = Math.min(
-      Math.max(direction[1] * (step / 10), 76 - rect.top),
-      window.innerHeight - 12 - rect.bottom
-    );
-    onPositionChange(id, offset.x + deltaX, offset.y + deltaY);
-  };
-
-  return (
-    <Element
-      ref={itemRef}
-      className={`movable ${editing ? 'movable-editing' : ''} ${dragging ? 'is-dragging' : ''} ${className}`}
-      style={(offset.x || offset.y) ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
-      onPointerMove={moveItem}
-      onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
-      {...elementProps}
-    >
-      {children}
-    </Element>
-  );
-}
-
 function App() {
   const [page, setPage] = useState('home');
-  const mainRef = useRef(null);
-  const [showBackToTop, setShowBackToTop] = useState(false);
-  const [theme, setTheme] = useState(() => {
-    const stored = localStorage.getItem('bis-theme');
-    return stored === 'light' ? 'light' : 'dark';
-  });
+  const [dark, setDark] = useState(localStorage.getItem('bis-theme') === 'dark');
   const [mobile, setMobile] = useState(false);
-  const [sidebarHidden, setSidebarHidden] = useState(false);
-  const [layoutEditing, setLayoutEditing] = useState(false);
-  const [layoutBreakpoint, setLayoutBreakpoint] = useState(() =>
-    window.matchMedia('(max-width: 800px)').matches ? 'mobile' : 'desktop'
-  );
-  const [layoutPositions, setLayoutPositions] = useState(readLayoutPositions);
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [mode, setMode] = useState('Simple');
-  const [appSettings, setAppSettings] = useState(() => {
-    const storedLang = localStorage.getItem('bis-lang') || 'en';
-    return { large: false, citations: true, lang: storedLang };
-  });
+  const [appSettings, setAppSettings] = useState({ large: false, citations: true });
   const [isLoading, setIsLoading] = useState(false);
 
   // Pending attachment state (shared across chat pages)
@@ -318,100 +210,9 @@ function App() {
   const [modelsLoading, setModelsLoading] = useState(true);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(max-width: 800px)');
-    const updateBreakpoint = () => {
-      setLayoutBreakpoint(mediaQuery.matches ? 'mobile' : 'desktop');
-      if (mediaQuery.matches) setSidebarHidden(false);
-    };
-    mediaQuery.addEventListener('change', updateBreakpoint);
-    return () => mediaQuery.removeEventListener('change', updateBreakpoint);
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(layoutPositions));
-      } catch (error) {
-        console.error('Failed to save layout positions:', error);
-      }
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [layoutPositions]);
-
-  const updateLayoutPosition = useCallback((id, x, y) => {
-    setLayoutPositions(current => ({
-      ...current,
-      [layoutBreakpoint]: {
-        ...(current[layoutBreakpoint] || {}),
-        [id]: { x, y },
-      },
-    }));
-  }, [layoutBreakpoint]);
-
-  const resetLayout = useCallback(() => {
-    setLayoutPositions({ desktop: {}, mobile: {} });
-  }, []);
-
-  const layoutProps = {
-    editing: layoutEditing,
-    positions: layoutPositions[layoutBreakpoint] || {},
-    onPositionChange: updateLayoutPosition,
-  };
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove('light', 'bw', 'dark');
-    root.classList.add('bw');
-    if (theme === 'dark') root.classList.add('dark');
-    localStorage.setItem('bis-theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    let cleanup = () => {};
-    const frame = window.requestAnimationFrame(() => {
-      const scrollAreas = mainRef.current
-        ? [
-            ...(page === 'chat' ? [] : [mainRef.current]),
-            ...mainRef.current.querySelectorAll('.messages'),
-          ]
-        : [];
-
-      const handleScroll = () => {
-        setShowBackToTop(scrollAreas.some(area => area.scrollTop > 300));
-      };
-
-      scrollAreas.forEach(area => {
-        area.scrollTop = 0;
-        area.addEventListener('scroll', handleScroll, { passive: true });
-      });
-      setShowBackToTop(false);
-
-      cleanup = () => {
-        scrollAreas.forEach(area => area.removeEventListener('scroll', handleScroll));
-      };
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      cleanup();
-    };
-  }, [page]);
-
-  const scrollToTop = useCallback(() => {
-    const scrollAreas = mainRef.current
-      ? [
-          ...(page === 'chat' ? [] : [mainRef.current]),
-          ...mainRef.current.querySelectorAll('.messages'),
-        ]
-      : [];
-    scrollAreas.forEach(area => {
-      area.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }, [page]);
-
-  const cycleTheme = useCallback(() => {
-    setTheme(t => t === 'dark' ? 'light' : 'dark');
-  }, []);
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('bis-theme', dark ? 'dark' : 'light');
+  }, [dark]);
 
   // Fetch available models on mount (for selector UI)
   useEffect(() => {
@@ -422,11 +223,6 @@ function App() {
       })
       .catch(() => setModelsLoading(false)); // degrade gracefully
   }, []);
-
-  // Persist preferred response language
-  useEffect(() => {
-    localStorage.setItem('bis-lang', appSettings.lang || 'en');
-  }, [appSettings.lang]);
 
   // Persist model selection with canonical key
   useEffect(() => {
@@ -477,12 +273,11 @@ function App() {
     }
   }, [activeSessionId, fetchSessions]);
 
-  const send = useCallback(async (text = query, attachmentDocId = null, forceNewSession = false) => {
+  const send = useCallback(async (text = query, attachmentDocId = null) => {
     text = typeof text === 'string' ? text.trim() : '';
     if (!text || isLoading) return;
 
     const docId = attachmentDocId || (pendingFile?.document_id) || null;
-    const sessionForRequest = forceNewSession ? undefined : (activeSessionId || undefined);
 
     setMessages(m => [
       ...m,
@@ -499,9 +294,9 @@ function App() {
       const styleMap = { Simple: 'simple', Short: 'short', Technical: 'technical' };
       const bodyPayload = {
         query: text,
-        session_id: sessionForRequest,
+        session_id: activeSessionId || undefined,
         document_id: docId || undefined,
-        lang: appSettings.lang || 'en',
+        lang: 'en',
         use_rag: true,
         n_results: 5,
         style: styleMap[mode] || 'simple',
@@ -534,9 +329,6 @@ function App() {
           : msg
       ));
     } catch (error) {
-      if (error.status === 404) {
-        setActiveSessionId(null);
-      }
       const friendlyMsg = error.status === 429
         ? `The AI service is rate limited. Please wait ${error.retryAfter || 30} seconds and press Retry.`
         : error.status === 404
@@ -555,7 +347,7 @@ function App() {
     } finally {
       setIsLoading(false);
     }
-  }, [query, isLoading, pendingFile, activeSessionId, mode, fetchSessions, selectedModel, appSettings.lang]);
+  }, [query, isLoading, pendingFile, activeSessionId, mode, fetchSessions, selectedModel]);
 
   const newChat = useCallback(() => {
     setMessages([]);
@@ -570,14 +362,6 @@ function App() {
     setMobile(false);
   }, []);
 
-  const toggleSidebar = () => {
-    if (window.matchMedia('(max-width: 800px)').matches) {
-      setMobile(value => !value);
-      return;
-    }
-    setSidebarHidden(value => !value);
-  };
-
   const retry = useCallback(() => {
     const lastUser = [...messages].reverse().find(m => m.role === 'user');
     if (lastUser) send(lastUser.text);
@@ -586,140 +370,83 @@ function App() {
   return (
     <div className={appSettings.large ? 'app large-text' : 'app'}>
       <header className="topbar">
-        <MovableItem id="header-sidebar-toggle" {...layoutProps}>
-          <button
-            className="icon-btn sidebar-toggle"
-            onClick={toggleSidebar}
-            title={mobile ? 'Close navigation tray' : sidebarHidden ? 'Show navigation tray' : 'Hide navigation tray'}
-            aria-label={mobile ? 'Close navigation tray' : sidebarHidden ? 'Show navigation tray' : 'Hide navigation tray'}
-            aria-expanded={window.matchMedia('(max-width: 800px)').matches ? mobile : !sidebarHidden}
-          >
-            {mobile ? <X /> : <Menu />}
-          </button>
-        </MovableItem>
+        <button className="icon-btn mobile-only" onClick={() => setMobile(!mobile)}>
+          {mobile ? <X /> : <Menu />}
+        </button>
 
-        <MovableItem id="header-brand" className="header-brand-movable" {...layoutProps}>
-          <button className="brand" onClick={() => nav('home')}>
-            <img src={bisLogo} alt="BIS" className="bis-logo" />
-            <div>
-              <div className="brand-title-row">
-                <b>BIS Sahayta</b>
-                <span className="version-badge">Version 1</span>
-              </div>
-              <span>Standards · Certification · Compliance</span>
-            </div>
-          </button>
-        </MovableItem>
-
-        <MovableItem id="header-actions" className="header-actions-movable" {...layoutProps}>
-          <div className="top-actions">
-            <button className="icon-btn" onClick={cycleTheme} title={`Theme: ${theme} (click to cycle)`}>
-              {theme === 'dark' ? <Moon /> : theme === 'light' ? <Sun /> : <Contrast />}
-            </button>
-            <button className="new-btn" onClick={newChat}>
-              <Plus size={18} />
-              New Chat
-            </button>
+        <button className="brand" onClick={() => nav('home')}>
+          <img src={bisLogo} alt="BIS" className="bis-logo" />
+          <div>
+            <b>BIS Sahayta</b>
+            <span>AI assistant for BIS information</span>
           </div>
-        </MovableItem>
+        </button>
+
+        <div className="top-actions">
+          <button className="icon-btn" onClick={() => setDark(!dark)} title="Toggle theme">
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <button className="new-btn" onClick={newChat}>
+            <Plus size={18} />
+            New Chat
+          </button>
+        </div>
       </header>
 
-      <div className={`layout ${sidebarHidden ? 'sidebar-hidden' : ''}`}>
-        <aside className={'sidebar ' + (mobile ? 'open' : '')} aria-hidden={sidebarHidden}>
-          <div className="sidebar-scroll">
-            <MovableItem id="sidebar-new-chat" {...layoutProps}>
-              <button className="new-chat" onClick={newChat}>
-                <Plus />
-                New Chat
-              </button>
-            </MovableItem>
+      <div className="layout">
+        <aside className={'sidebar ' + (mobile ? 'open' : '')}>
+          <button className="new-chat" onClick={newChat}>
+            <Plus />
+            New Chat
+          </button>
 
-            <nav>
-              <Nav
-                id="sidebar-ask"
-                {...layoutProps}
-                active={page === 'home' || page === 'chat'}
-                icon={<MessageSquare />}
-                label="Ask Sahayta"
-                onClick={() => nav(messages.length ? 'chat' : 'home')}
-              />
-              <Nav
-                id="sidebar-guide"
-                {...layoutProps}
-                active={page === 'guide'}
-                icon={<Compass />}
-                label="Guide Me"
-                onClick={() => nav('guide')}
-              />
-              <Nav
-                id="sidebar-requirements"
-                {...layoutProps}
-                active={page === 'requirements'}
-                icon={<FileText />}
-                label="Find Requirements"
-                onClick={() => nav('requirements')}
-              />
-              <Nav
-                id="sidebar-history"
-                {...layoutProps}
-                active={page === 'history'}
-                icon={<History />}
-                label="History"
-                onClick={() => nav('history')}
-              />
-            </nav>
-          </div>
+          <nav>
+            <Nav
+              active={page === 'home' || page === 'chat'}
+              icon={<MessageSquare />}
+              label="Ask Sahayta"
+              onClick={() => nav(messages.length ? 'chat' : 'home')}
+            />
+            <Nav
+              active={page === 'guide'}
+              icon={<Compass />}
+              label="Guide Me"
+              onClick={() => nav('guide')}
+            />
+            <Nav
+              active={page === 'history'}
+              icon={<History />}
+              label="History"
+              onClick={() => nav('history')}
+            />
+          </nav>
+
+          <div className="side-label">RECENT</div>
+
+          {sessions.slice(0, 8).map(c => (
+            <button
+              className={'chat-link ' + (activeSessionId === c.id ? 'active' : '')}
+              key={c.id}
+              onClick={() => loadSession(c.id)}
+            >
+              <MessageSquare size={16} />
+              <span>{(c.preview || 'Chat session').slice(0, 40)}</span>
+            </button>
+          ))}
 
           <div className="sidebar-bottom">
-            <MovableItem id="sidebar-settings" {...layoutProps}>
-              <button className="side-link" onClick={() => nav('settings')}>
-                <Settings />
-                Settings
-              </button>
-            </MovableItem>
-            <div className="sidebar-version" aria-label="Application version">
-              <span>BIS Sahayta</span>
-              <span className="version-pill">Version 1</span>
-            </div>
+            <button className="side-link" onClick={() => nav('settings')}>
+              <Settings />
+              Settings
+            </button>
           </div>
         </aside>
 
         {mobile && <div className="backdrop" onClick={() => setMobile(false)} />}
 
-        <MovableItem as="nav" id="mobile-tabbar" className="mobile-tabbar" aria-label="Primary navigation" {...layoutProps}>
-          <MovableItem as="div" id="mobile-tab-ask" {...layoutProps}>
-            <button
-              aria-current={page === 'home' || page === 'chat' ? 'page' : undefined}
-              onClick={() => nav(messages.length ? 'chat' : 'home')}
-            >
-              <MessageSquare size={18} />
-              <span>Ask</span>
-            </button>
-          </MovableItem>
-          <MovableItem as="div" id="mobile-tab-guide" {...layoutProps}>
-            <button aria-current={page === 'guide' ? 'page' : undefined} onClick={() => nav('guide')}>
-              <Compass size={18} />
-              <span>Guide</span>
-            </button>
-          </MovableItem>
-          <MovableItem as="div" id="mobile-tab-requirements" {...layoutProps}>
-            <button aria-current={page === 'requirements' ? 'page' : undefined} onClick={() => nav('requirements')}>
-              <FileText size={18} />
-              <span>Requirements</span>
-            </button>
-          </MovableItem>
-          <MovableItem as="div" id="mobile-tab-history" {...layoutProps}>
-            <button aria-current={page === 'history' ? 'page' : undefined} onClick={() => nav('history')}>
-              <History size={18} />
-              <span>History</span>
-            </button>
-          </MovableItem>
-        </MovableItem>
-
-        <main className={`main ${page === 'chat' ? 'chat-main' : ''}`} ref={mainRef}>
+        <main className="main">
           {page === 'home' && (
             <Home
-              {...layoutProps}
               query={query}
               setQuery={setQuery}
               send={send}
@@ -732,7 +459,6 @@ function App() {
 
           {page === 'chat' && (
             <Chat
-              {...layoutProps}
               messages={messages}
               query={query}
               setQuery={setQuery}
@@ -752,21 +478,15 @@ function App() {
 
           {page === 'guide' && (
             <Guide
-              {...layoutProps}
               onContinue={(report) => {
                 newChat();
-                send(report.chatContext, null, true);
+                send(report.chatContext);
               }}
             />
           )}
 
-          {page === 'requirements' && (
-            <Requirements {...layoutProps} />
-          )}
-
           {page === 'history' && (
             <HistoryPage
-              {...layoutProps}
               sessions={sessions}
               loadSession={loadSession}
               deleteSession={deleteSession}
@@ -775,21 +495,12 @@ function App() {
 
           {page === 'settings' && (
             <SettingsPage
-              {...layoutProps}
-              theme={theme}
-              setTheme={setTheme}
+              dark={dark}
+              setDark={setDark}
               settings={appSettings}
               setSettings={setAppSettings}
             />
           )}
-          <button
-            className={`back-to-top ${showBackToTop ? 'visible' : ''}`}
-            onClick={scrollToTop}
-            aria-label="Back to top"
-            title="Back to top"
-          >
-            <ArrowUp size={20} />
-          </button>
         </main>
       </div>
     </div>
@@ -800,14 +511,12 @@ function App() {
 // Nav item
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Nav({ id, editing, positions, onPositionChange, active, icon, label, onClick }) {
+function Nav({ active, icon, label, onClick }) {
   return (
-    <MovableItem id={id} editing={editing} positions={positions} onPositionChange={onPositionChange}>
-      <button className={'nav-item ' + (active ? 'active' : '')} onClick={onClick}>
-        {icon}
-        <span>{label}</span>
-      </button>
-    </MovableItem>
+    <button className={'nav-item ' + (active ? 'active' : '')} onClick={onClick}>
+      {icon}
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -1023,7 +732,7 @@ function AttachButton({ pendingFile, setPendingFile, disabled }) {
           )}
           <span className="file-pill-name">{pendingFile.name}</span>
           {pendingFile.status === 'uploading' && <span className="file-pill-status">Uploading…</span>}
-          {pendingFile.status === 'ready' && <CheckCircle2 size={11} color="#000000" />}
+          {pendingFile.status === 'ready' && <CheckCircle2 size={11} color="#16a34a" />}
           <button className="file-pill-remove" onClick={removeFile} title="Remove file">×</button>
         </div>
       ) : (
@@ -1286,7 +995,7 @@ function Composer({ query, setQuery, send, pendingFile, setPendingFile, isLoadin
   );
 }
 
-import { detectLanguage, ttsService } from './services/ttsService';
+import { ttsService } from './services/ttsService';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TTS Listen button
@@ -1376,54 +1085,58 @@ function ListenButton({ text, messageId, lang }) {
 // Home page
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Home({ editing, positions, onPositionChange, query, setQuery, send, nav, pendingFile, setPendingFile, isLoading }) {
+function Home({ query, setQuery, send, nav, pendingFile, setPendingFile, isLoading }) {
   return (
     <section className="home page">
       <div className="hero">
-        <MovableItem id="home-intro" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <div className="hero-intro">
-            <div className="trust">
-              <CheckCircle2 size={14} />
-              BIS STANDARDS & COMPLIANCE
-              <span className="trust-sep" aria-hidden="true">·</span>
-              <span className="trust-version">Version 1</span>
-            </div>
+        <div className="trust">
+          <CheckCircle2 size={16} />
+          BIS information assistant
+        </div>
 
-            <h1>Standards, made clear.</h1>
+        <h1>
+          How can <span>BIS Sahayta</span>
+          <br />
+          help you today?
+        </h1>
 
-            <p>
-              Ask about BIS certification, testing and product requirements.
-              Get guidance with source links.
-            </p>
-            <div className="hero-meta" aria-label="Capabilities">
-              <span><b>01</b> Standards</span>
-              <span><b>02</b> Certification</span>
-              <span><b>03</b> Compliance</span>
-            </div>
+        <p>
+          Ask about Indian Standards, certification, testing, licensing, documents and compliance — in simple language.
+        </p>
+
+        <Composer
+          query={query}
+          setQuery={setQuery}
+          send={send}
+          pendingFile={pendingFile}
+          setPendingFile={setPendingFile}
+          isLoading={isLoading}
+        />
+
+        <div className="prompt-grid">
+          {prompts.map(p => (
+            <button
+              key={p}
+              onClick={() => {
+                setQuery(p + ' ');
+                const inputEl = document.querySelector('.composer textarea');
+                if (inputEl) inputEl.focus();
+              }}
+            >
+              {p}
+              <ChevronRight size={16} />
+            </button>
+          ))}
+        </div>
+
+        <button className="guide-card" onClick={() => nav('guide')}>
+          <div className="guide-icon"><Compass /></div>
+          <div>
+            <b>Not sure where to start?</b>
+            <span>Let Sahayta guide you step-by-step.</span>
           </div>
-        </MovableItem>
-
-        <MovableItem id="home-composer" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <Composer
-            query={query}
-            setQuery={setQuery}
-            send={send}
-            pendingFile={pendingFile}
-            setPendingFile={setPendingFile}
-            isLoading={isLoading}
-          />
-        </MovableItem>
-
-        <MovableItem id="home-guide-card" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <button className="guide-card" onClick={() => nav('guide')}>
-            <div className="guide-icon"><Compass /></div>
-            <div>
-              <b>Not sure where to start?</b>
-              <span>Let Sahayta guide you step-by-step.</span>
-            </div>
-            <ChevronRight />
-          </button>
-        </MovableItem>
+          <ChevronRight />
+        </button>
       </div>
     </section>
   );
@@ -1433,7 +1146,7 @@ function Home({ editing, positions, onPositionChange, query, setQuery, send, nav
 // Chat page
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Chat({ editing, positions, onPositionChange, messages, query, setQuery, send, mode, setMode, retry, pendingFile, setPendingFile, isLoading,
+function Chat({ messages, query, setQuery, send, mode, setMode, retry, pendingFile, setPendingFile, isLoading,
                selectedModel, setSelectedModel, availableModels, modelsLoading }) {
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
@@ -1522,26 +1235,25 @@ function Chat({ editing, positions, onPositionChange, messages, query, setQuery,
 
   return (
     <section className="chat page">
-      <MovableItem id="chat-header" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        <div className="chat-header">
-          <div>
-            <span className="eyebrow">BIS Sahayta</span>
-            <h2>Conversation</h2>
-          </div>
-          <div className="mode">
-            <span>Response:</span>
-            {['Simple', 'Short', 'Technical'].map(x => (
-              <button
-                className={mode === x ? 'selected' : ''}
-                onClick={() => setMode(x)}
-                key={x}
-                disabled={isLoading}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-          {setSelectedModel && (() => {
+      <div className="chat-header">
+        <div>
+          <span className="eyebrow">BIS Sahayta</span>
+          <h2>Conversation</h2>
+        </div>
+        <div className="mode">
+          <span>Response:</span>
+          {['Simple', 'Short', 'Technical'].map(x => (
+            <button
+              className={mode === x ? 'selected' : ''}
+              onClick={() => setMode(x)}
+              key={x}
+              disabled={isLoading}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+        {setSelectedModel && (() => {
           const current = MODEL_META[selectedModel] || MODEL_META.auto;
           const available = selectedModel === 'auto' ? true : !isModelDisabled(selectedModel);
           const isLoadingModels = modelsLoading;
@@ -1599,43 +1311,33 @@ function Chat({ editing, positions, onPositionChange, messages, query, setQuery,
                 </div>
               )}
             </div>
-            );
-            })()}
-          </div>
-      </MovableItem>
+          );
+        })()}
+      </div>
 
-      <MovableItem id="chat-messages" className="chat-messages-movable" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <div
-            className="messages"
-            ref={messagesContainerRef}
-            onScroll={handleScroll}
-          >
-            {messages.length === 0 ? (
-              <div className="empty">
-                <MessageSquare size={34} />
-                <h3>Start a BIS conversation</h3>
-                <p>Ask a question and your answer will appear here.</p>
-              </div>
-            ) : (
-              messages.map((m, i) => (
-                <MovableItem
-                  key={i}
-                  id={`chat-message-${i}`}
-                  editing={editing}
-                  positions={positions}
-                  onPositionChange={onPositionChange}
-                >
-                  <MessageBubble
-                    message={m}
-                    onCopy={copyToClipboard}
-                    onRetry={retry}
-                  />
-                </MovableItem>
-              ))
-            )}
-            <div ref={messagesEndRef} />
+      <div
+        className="messages"
+        ref={messagesContainerRef}
+        onScroll={handleScroll}
+      >
+        {messages.length === 0 ? (
+          <div className="empty">
+            <MessageSquare size={34} />
+            <h3>Start a BIS conversation</h3>
+            <p>Ask a question and your answer will appear here.</p>
           </div>
-      </MovableItem>
+        ) : (
+          messages.map((m, i) => (
+            <MessageBubble
+              key={i}
+              message={m}
+              onCopy={copyToClipboard}
+              onRetry={retry}
+            />
+          ))
+        )}
+        <div ref={messagesEndRef} />
+      </div>
 
       {userScrolled && (
         <button
@@ -1649,13 +1351,7 @@ function Chat({ editing, positions, onPositionChange, messages, query, setQuery,
         </button>
       )}
 
-      <MovableItem
-        id="chat-composer"
-        className="chat-composer"
-        editing={editing}
-        positions={positions}
-        onPositionChange={onPositionChange}
-      >
+      <div className="chat-composer">
         <Composer
           query={query}
           setQuery={setQuery}
@@ -1664,7 +1360,7 @@ function Chat({ editing, positions, onPositionChange, messages, query, setQuery,
           setPendingFile={setPendingFile}
           isLoading={isLoading}
         />
-      </MovableItem>
+      </div>
     </section>
   );
 }
@@ -1730,23 +1426,15 @@ function MessageBubble({ message: m, onCopy, onRetry }) {
             <div className="sources-title">
               <CheckCircle2 size={14} />BIS sources
             </div>
-            {m.sources.map((s, j) => {
-              const sourceUrl = /^https?:\/\//i.test(s.url || '') ? s.url : '';
-              return (
-                <div className="source" key={j}>
-                  <b>{s.title || s.document_id || 'BIS Standard'}</b>
-                  <span>
-                    {s.clause ? `Clause/Page ${s.clause}` : ''}
-                    {s.snippet ? ` · ${s.snippet.slice(0, 120)}${s.snippet.length > 120 ? '…' : ''}` : ''}
-                  </span>
-                  {sourceUrl && (
-                    <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-                      Open official source <ChevronRight size={13} />
-                    </a>
-                  )}
-                </div>
-              );
-            })}
+            {m.sources.map((s, j) => (
+              <div className="source" key={j}>
+                <b>{s.title || s.document_id || 'BIS Standard'}</b>
+                <span>
+                  {s.clause ? `Clause/Page ${s.clause}` : ''}
+                  {s.snippet ? ` · ${s.snippet.slice(0, 120)}${s.snippet.length > 120 ? '…' : ''}` : ''}
+                </span>
+              </div>
+            ))}
           </div>
         )}
 
@@ -1762,9 +1450,6 @@ function MessageBubble({ message: m, onCopy, onRetry }) {
             'qwen-3b': 'Qwen 2.5 3B',
             'qwen-7b': 'Qwen 2.5 7B',
             'mock': 'Mock (Dev)',
-            'bis-live-catalogue': 'BIS catalogue',
-            'public-rag-extractive': 'BIS document search',
-            'demo-registry': 'Demo registry',
           };
           const displayName = MODEL_DISPLAY[m.modelUsed] || m.modelUsed;
           return (
@@ -1782,219 +1467,10 @@ function MessageBubble({ message: m, onCopy, onRetry }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Requirements page
-// ─────────────────────────────────────────────────────────────────────────────
-
-function Requirements({ editing, positions, onPositionChange }) {
-  const [category, setCategory] = useState('Toys');
-  const [subCategory, setSubCategory] = useState('Plastic Toys');
-  const [description, setDescription] = useState('');
-  const [scale, setScale] = useState('unknown');
-  const [isImported, setIsImported] = useState(false);
-  const [lang, setLang] = useState('en');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
-
-  const checkRequirements = async () => {
-    setLoading(true);
-    setError('');
-    setResult(null);
-    try {
-      const data = await apiFetch('/compliance/check?explain=true', {
-        method: 'POST',
-        body: JSON.stringify({
-          category,
-          sub_category: subCategory,
-          description: description || `${subCategory} ${category}`,
-          materials: [],
-          intended_use: '',
-          is_imported: isImported,
-          manufacturer_scale: scale,
-          lang: { lang_code: lang },
-        }),
-      });
-      setResult(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const primary = result?.qco_result;
-
-  return (
-    <section className="requirements-page page">
-      <MovableItem id="requirements-header" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        <div className="guide-head">
-          <span className="eyebrow">PRODUCT REQUIREMENTS</span>
-          <h2>Find applicable BIS requirements</h2>
-          <p>Structured check against the current QCO demo database. Always verify the official order before action.</p>
-        </div>
-      </MovableItem>
-
-      <div className="requirements-layout">
-        <MovableItem id="requirements-form" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <div className="requirements-form">
-          <label>Product category</label>
-          <select
-            value={category}
-            onChange={e => {
-              const nextCategory = e.target.value;
-              setCategory(nextCategory);
-              if (nextCategory.startsWith('Automotive')) setSubCategory('Passenger car');
-            }}
-          >
-            <option>Toys</option>
-            <option>Footwear</option>
-            <option>Steel Products</option>
-            <option>Solar PV</option>
-            <option>Automotive vehicles &amp; components</option>
-          </select>
-
-          <label>Sub-category</label>
-          <input
-            value={subCategory}
-            onChange={e => setSubCategory(e.target.value)}
-            placeholder={category.startsWith('Automotive') ? 'e.g. passenger car, tyre, or brake component' : ''}
-          />
-          {category.startsWith('Automotive') && (
-            <p className="requirements-note">
-              Automotive is available for lookup, but the demo database has no automotive QCO records.
-              A no-match result does not mean the product has no requirements.
-            </p>
-          )}
-
-          <label>Product description</label>
-          <textarea
-            rows="4"
-            value={description}
-            onChange={e => setDescription(e.target.value)}
-            placeholder={category.startsWith('Automotive')
-              ? 'Example: passenger car, tyre, brake, or lighting component'
-              : 'Example: reusable plastic toy for children'}
-          />
-
-          <div className="requirements-row">
-            <div>
-              <label>Manufacturer type</label>
-              <select value={scale} onChange={e => setScale(e.target.value)}>
-                <option value="unknown">Unknown</option>
-                <option value="msme">MSME</option>
-                <option value="large">Large manufacturer</option>
-              </select>
-            </div>
-            <div>
-              <label>Response language</label>
-              <select value={lang} onChange={e => setLang(e.target.value)}>
-                <option value="en">English</option>
-                <option value="hi">Hindi</option>
-              </select>
-            </div>
-          </div>
-
-          <label className="check-row">
-            <input type="checkbox" checked={isImported} onChange={e => setIsImported(e.target.checked)} />
-            Imported product
-          </label>
-
-          <button className="primary requirements-submit" disabled={loading} onClick={checkRequirements}>
-            {loading ? <Loader2 className="spin" /> : <Search />}
-            Check requirements
-          </button>
-          {error && <div className="requirements-error"><AlertCircle /> {error}</div>}
-          </div>
-        </MovableItem>
-
-        <MovableItem id="requirements-results" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        {!result && (
-          <div className="requirements-results requirements-empty-state">
-            <div className="requirements-empty-icon"><FileText size={22} /></div>
-            <span className="eyebrow">YOUR CHECK SUMMARY</span>
-            <h3>Product requirements, made clearer.</h3>
-            <p>
-              Choose a category and describe your product. The checker will show any
-              matching records in the demo database, along with registered requirements
-              and source links.
-            </p>
-            <span className="requirements-empty-note">
-              Coverage depends on the records currently available in the demo database.
-            </span>
-          </div>
-        )}
-
-        {result && (
-          <div className="requirements-results">
-            {primary?.applies ? (
-              <>
-                <div className="result-status">
-                  <CheckCircle2 />
-                  <div>
-                    <span>Ranked result</span>
-                    <b>{primary.standard_id}</b>
-                  </div>
-                  <em>{Math.round(primary.confidence * 100)}% confidence</em>
-                </div>
-                <h3>{primary.reasoning}</h3>
-                <div className="source-card">
-                  <b>Source</b>
-                  <span>{primary.source.title}</span>
-                  {primary.source.clause && <span>Clause: {primary.source.clause}</span>}
-                  {primary.source.url && <a href={primary.source.url} target="_blank" rel="noreferrer">Open official source</a>}
-                </div>
-
-                <h4>Requirements</h4>
-                <div className="requirements-list">
-                  {(result.requirements || []).map((req, index) => (
-                    <div className="requirement-item" key={`${req.requirement}-${index}`}>
-                      <CheckCircle2 />
-                      <div>
-                        <b>{req.requirement}</b>
-                        <span>{req.test_or_document} · {req.source.clause || 'Source registered'}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {result.recommended_labs?.length > 0 && (
-                  <>
-                    <h4>Testing laboratories</h4>
-                    <p>{result.recommended_labs.join(', ')}</p>
-                  </>
-                )}
-              </>
-            ) : (
-              <div className="requirements-error">
-                <AlertCircle />
-                <div>
-                  <p>{primary?.reasoning || 'No matching requirement could be verified in the current demo database.'}</p>
-                  {primary?.source?.url && (
-                    <a href={primary.source.url} target="_blank" rel="noreferrer">
-                      Search the official BIS standards catalogue
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {result.low_confidence_warning && (
-              <div className="requirements-warning">
-                Low-confidence match. Confirm applicability against the current official source.
-              </div>
-            )}
-          </div>
-        )}
-        </MovableItem>
-      </div>
-    </section>
-  );
-}
-
 // Guide page
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Guide({ editing, positions, onPositionChange, onContinue }) {
+function Guide({ onContinue }) {
   const [step, setStep] = useState(1);
   const [answers, setAnswers] = useState({});
   const [report, setReport] = useState(null);
@@ -2029,52 +1505,36 @@ function Guide({ editing, positions, onPositionChange, onContinue }) {
   if (report) {
     return (
       <section className="guide page">
-        <MovableItem id="guide-report-header" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <div className="guide-head">
-            <span className="eyebrow">GUIDE ME · REPORT</span>
-            <h2>Your BIS guidance report</h2>
-          </div>
-        </MovableItem>
-        <MovableItem id="guide-report-card" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-          <div className="report-card">
-            <div className="report-top">
-              <div className="report-icon"><CheckCircle2 /></div>
-              <div>
-                <b>Guidance summary</b>
-                <p>{report.summary}</p>
-              </div>
-            </div>
-            <div className="report-actions">
-              <button onClick={() => setReport(null)}><ArrowLeft />Edit answers</button>
-              <button className="primary" onClick={() => onContinue(report)}>
-                Continue to Chat <ChevronRight />
-              </button>
+        <div className="guide-head">
+          <span className="eyebrow">GUIDE ME · REPORT</span>
+          <h2>Your BIS guidance report</h2>
+        </div>
+        <div className="report-card">
+          <div className="report-top">
+            <div className="report-icon"><CheckCircle2 /></div>
+            <div>
+              <b>Guidance summary</b>
+              <p>{report.summary}</p>
             </div>
           </div>
-        </MovableItem>
+          <div className="report-actions">
+            <button onClick={() => setReport(null)}><ArrowLeft />Edit answers</button>
+            <button className="primary" onClick={() => onContinue(report)}>
+              Continue to Chat <ChevronRight />
+            </button>
+          </div>
+        </div>
       </section>
     );
   }
 
   return (
     <section className="guide page">
-      <MovableItem id="guide-header" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        <div className="guide-head">
-          <span className="eyebrow">GUIDE ME</span>
-          <h2>A simpler way to find your BIS path</h2>
-        </div>
-      </MovableItem>
-      <MovableItem id="guide-wizard" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        <div className="wizard">
-        <div className="guide-progress">
-          <div className="guide-progress-meta">
-            <span>YOUR GUIDANCE PATH</span>
-            <b>0{step}<i> / 04</i></b>
-          </div>
-          <div className="guide-progress-track">
-            <span style={{ width: `${step * 25}%` }} />
-          </div>
-        </div>
+      <div className="guide-head">
+        <span className="eyebrow">GUIDE ME</span>
+        <h2>A simpler way to find your BIS path</h2>
+      </div>
+      <div className="wizard">
         <h3>{qs[step - 1]}</h3>
         <div className="options">
           {opts[step - 1].map(o => (
@@ -2099,8 +1559,7 @@ function Guide({ editing, positions, onPositionChange, onContinue }) {
             </button>
           )}
         </div>
-        </div>
-      </MovableItem>
+      </div>
     </section>
   );
 }
@@ -2109,32 +1568,21 @@ function Guide({ editing, positions, onPositionChange, onContinue }) {
 // History page
 // ─────────────────────────────────────────────────────────────────────────────
 
-function HistoryPage({ editing, positions, onPositionChange, sessions, loadSession, deleteSession }) {
+function HistoryPage({ sessions, loadSession, deleteSession }) {
   return (
     <section className="history-page page">
-      <MovableItem id="history-header" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">YOUR ACTIVITY</span>
-            <h2>Search & chat history</h2>
-          </div>
+      <div className="section-head">
+        <div>
+          <span className="eyebrow">YOUR ACTIVITY</span>
+          <h2>Search & chat history</h2>
         </div>
-      </MovableItem>
+      </div>
       <div className="history-list">
         {sessions.length === 0 ? (
-          <MovableItem id="history-empty" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-            <p style={{ color: 'var(--muted)' }}>No previous chat history found.</p>
-          </MovableItem>
+          <p style={{ color: 'var(--muted)' }}>No previous chat history found.</p>
         ) : (
           sessions.map(c => (
-            <MovableItem
-              key={c.id}
-              id={`history-session-${c.id}`}
-              editing={editing}
-              positions={positions}
-              onPositionChange={onPositionChange}
-            >
-            <div className="history-card">
+            <div className="history-card" key={c.id}>
               <div className="history-icon"><MessageSquare /></div>
               <div className="history-content" onClick={() => loadSession(c.id)} style={{ cursor: 'pointer' }}>
                 <b>{(c.preview || 'Chat session').slice(0, 60)}</b>
@@ -2144,7 +1592,6 @@ function HistoryPage({ editing, positions, onPositionChange, sessions, loadSessi
                 <Trash2 size={17} />
               </button>
             </div>
-            </MovableItem>
           ))
         )}
       </div>
@@ -2156,7 +1603,7 @@ function HistoryPage({ editing, positions, onPositionChange, sessions, loadSessi
 // Settings page
 // ─────────────────────────────────────────────────────────────────────────────
 
-function SettingsPage({ editing, positions, onPositionChange, theme, setTheme, settings, setSettings }) {
+function SettingsPage({ dark, setDark, settings, setSettings }) {
   const [backendStatus, setBackendStatus] = useState('Checking...');
   const [backendDetails, setBackendDetails] = useState(null);
 
@@ -2167,7 +1614,7 @@ function SettingsPage({ editing, positions, onPositionChange, theme, setTheme, s
       })
       .catch(() => setBackendStatus('Disconnected'));
 
-    apiFetch('/api/ready')
+    apiFetch('/ready')
       .then(d => setBackendDetails(d.checks))
       .catch(() => {});
   }, []);
@@ -2179,83 +1626,47 @@ function SettingsPage({ editing, positions, onPositionChange, theme, setTheme, s
 
   return (
     <section className="settings-page page">
-      <MovableItem id="settings-header" editing={editing} positions={positions} onPositionChange={onPositionChange}>
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">PREFERENCES</span>
-            <h2>Settings & accessibility</h2>
-          </div>
+      <div className="section-head">
+        <div>
+          <span className="eyebrow">PREFERENCES</span>
+          <h2>Settings & accessibility</h2>
         </div>
-      </MovableItem>
+      </div>
       <div className="settings-grid">
-        <MovableItem id="settings-appearance" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Appearance" desc="Switch between the light and dark themes.">
-            <button className="toggle" onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}>
-              <span className={theme !== 'light' ? 'on' : ''} />
-              {theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'B&W'}
-            </button>
-          </Setting>
-        </MovableItem>
+        <Setting title="Appearance" desc="Switch between light and dark mode.">
+          <button className="toggle" onClick={() => setDark(!dark)}>
+            <span className={dark ? 'on' : ''} />
+            {dark ? 'Dark mode' : 'Light mode'}
+          </button>
+        </Setting>
 
-        <MovableItem id="settings-text-size" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Text size" desc="Use larger text for better readability.">
-            <button className="toggle" onClick={() => setSettings(s => ({ ...s, large: !s.large }))}>
-              <span className={settings.large ? 'on' : ''} />
-              {settings.large ? 'Large text' : 'Normal text'}
-            </button>
-          </Setting>
-        </MovableItem>
+        <Setting title="Text size" desc="Use larger text for better readability.">
+          <button className="toggle" onClick={() => setSettings(s => ({ ...s, large: !s.large }))}>
+            <span className={settings.large ? 'on' : ''} />
+            {settings.large ? 'Large text' : 'Normal text'}
+          </button>
+        </Setting>
 
-        <MovableItem id="settings-language" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Response language" desc="Preferred language for chat requests (translation requires Bhashini credentials).">
-            <select
-              className="setting-select"
-              value={settings.lang || 'en'}
-              onChange={e => setSettings(s => ({ ...s, lang: e.target.value }))}
-              aria-label="Response language"
-            >
-              <option value="en">English</option>
-              <option value="hi">Hindi</option>
-              <option value="te">Telugu</option>
-              <option value="ta">Tamil</option>
-              <option value="bn">Bengali</option>
-              <option value="mr">Marathi</option>
-            </select>
-          </Setting>
-        </MovableItem>
+        <Setting title="Backend connection" desc="Status from GET /api/health">
+          <span className={`status ${backendStatus === 'Backend connected' ? 'connected' : 'error'}`}>
+            <span />
+            {backendStatus}
+          </span>
+        </Setting>
 
-        <MovableItem id="settings-version" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Release" desc="Current frontend & workspace release channel.">
-            <span className="version-badge version-badge-lg">Version 1</span>
-          </Setting>
-        </MovableItem>
+        <Setting title="Voice input (STT)" desc="Speech-to-text using browser Web Speech API.">
+          <span className={`status ${voiceSupported ? 'connected' : 'error'}`}>
+            <span />
+            {voiceSupported ? 'Supported' : 'Not supported (use Chrome/Edge)'}
+          </span>
+        </Setting>
 
-        <MovableItem id="settings-backend-status" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Backend connection" desc="Status from GET /api/health">
-            <span className={`status ${backendStatus === 'Backend connected' ? 'connected' : 'error'}`}>
-              <span />
-              {backendStatus}
-            </span>
-          </Setting>
-        </MovableItem>
-
-        <MovableItem id="settings-voice-support" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Voice input (STT)" desc="Speech-to-text using browser Web Speech API.">
-            <span className={`status ${voiceSupported ? 'connected' : 'error'}`}>
-              <span />
-              {voiceSupported ? 'Supported' : 'Not supported (use Chrome/Edge)'}
-            </span>
-          </Setting>
-        </MovableItem>
-
-        <MovableItem id="settings-tts-support" {...{ editing, positions, onPositionChange }}>
-          <Setting title="Text-to-speech (TTS)" desc="Listen to AI responses using browser speech synthesis.">
-            <span className={`status ${ttsSupported ? 'connected' : 'error'}`}>
-              <span />
-              {ttsSupported ? 'Supported' : 'Not supported in this browser'}
-            </span>
-          </Setting>
-        </MovableItem>
+        <Setting title="Text-to-speech (TTS)" desc="Listen to AI responses using browser speech synthesis.">
+          <span className={`status ${ttsSupported ? 'connected' : 'error'}`}>
+            <span />
+            {ttsSupported ? 'Supported' : 'Not supported in this browser'}
+          </span>
+        </Setting>
       </div>
     </section>
   );

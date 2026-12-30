@@ -143,35 +143,6 @@ def get_ocr_provider() -> OCRProvider:
     return _ocr_provider
 
 
-async def _ocr_scanned_pdf(pdf_bytes: bytes, provider: OCRProvider, lang: str = "eng", max_pages: int = 30) -> str:
-    """Render scanned PDF pages to PNG images via PyMuPDF before running image OCR."""
-    if provider.name == "mock":
-        return await provider.extract_text(pdf_bytes, lang=lang)
-
-    try:
-        import fitz  # type: ignore
-    except ImportError as exc:
-        raise RuntimeError(
-            "PyMuPDF (fitz) is required to OCR scanned PDFs."
-        ) from exc
-
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    try:
-        pages_text: list[str] = []
-        page_count = min(doc.page_count, max_pages)
-        for idx in range(page_count):
-            pix = doc[idx].get_pixmap(dpi=200)
-            png_bytes = pix.tobytes("png")
-            page_text = await provider.extract_text(png_bytes, lang=lang)
-            if page_text:
-                pages_text.append(page_text)
-        if doc.page_count > max_pages:
-            logger.warning(f"Scanned PDF truncated to first {max_pages} of {doc.page_count} pages for OCR.")
-        return "\n\n".join(pages_text).strip()
-    finally:
-        doc.close()
-
-
 class OCRService:
     """Public facade for OCR operations."""
 
@@ -186,14 +157,14 @@ class OCRService:
         Extract text from image or PDF bytes.
 
         For PDFs, attempts fast embedded-text extraction first.
-        Renders pages to images and falls back to OCR for scanned PDFs.
+        Falls back to image OCR if the extracted text is too short.
         """
-        p = provider or get_ocr_provider()
         if mime_type == "application/pdf":
             text = await extract_text_from_pdf(file_bytes)
             if len(text) > 50:
                 return text
-            logger.info("PDF appears to be scanned — rendering pages for OCR pipeline.")
-            return await _ocr_scanned_pdf(file_bytes, p, lang=lang)
+            # Fall through to OCR for scanned PDFs (no embedded text)
+            logger.info("PDF appears to be scanned — falling back to OCR pipeline.")
 
+        p = provider or get_ocr_provider()
         return await p.extract_text(file_bytes, lang=lang)

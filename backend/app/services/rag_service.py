@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 import os
 import pickle
-import threading
 from pathlib import Path
 from typing import Optional
 
@@ -43,7 +42,6 @@ class _VectorStore:
         self._documents: list[str] = []
         self._metadata: list[dict] = []
         self._model = None
-        self._vectorstore_path = Path(vectorstore_path)
         self._load(vectorstore_path)
 
     def _load(self, path: str) -> None:
@@ -103,7 +101,7 @@ class _VectorStore:
                 try:
                     import pickle
                     from pathlib import Path
-                    _p = self._vectorstore_path / "bis_documents_ids.pkl"
+                    _p = Path(settings.VECTORSTORE_PATH) / "bis_documents_ids.pkl"
                     with open(_p, "rb") as _fh:
                         _ids = list(pickle.load(_fh))
                     if len(_ids) == len(keys) and all(_i in self._documents for _i in _ids):
@@ -149,15 +147,12 @@ class _VectorStore:
 # ---------------------------------------------------------------------------
 
 _vector_store: Optional[_VectorStore] = None
-_vector_store_lock = threading.Lock()
 
 
 def get_vector_store() -> _VectorStore:
     global _vector_store
     if _vector_store is None:
-        with _vector_store_lock:
-            if _vector_store is None:
-                _vector_store = _VectorStore(settings.VECTORSTORE_PATH)
+        _vector_store = _VectorStore(settings.VECTORSTORE_PATH)
     return _vector_store
 
 

@@ -7,12 +7,9 @@ and returns both {reply, sources} and {answer, citations} schema formats.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
-import re
 from pathlib import Path
 from typing import Optional, Literal
-from urllib.parse import urlencode
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -34,11 +31,6 @@ from app.services.session_db import (
 )
 from app.services.translation import translate_text, BhashiniUnavailableError
 from app.services.cache_service import get_cache, make_cache_key
-from app.services.bis_catalog import (
-    BISCatalogueError,
-    CATALOGUE_URL,
-    search_bis_standards,
-)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -107,228 +99,6 @@ class ChatResponse(BaseModel):
         return data
 
 
-def _demo_registry_answer(query: str) -> tuple[Optional[str], list[dict], list[str]]:
-    """Answer known demo-registry queries without pretending to search unavailable RAG content."""
-    normalized = query.lower()
-    data_path = Path(__file__).resolve().parent.parent / "data" / "mock_qco.json"
-
-    try:
-        entries = json.loads(data_path.read_text(encoding="utf-8"))
-    except Exception:
-        entries = []
-
-    if (
-        "what is bis" in normalized
-        or "bureau of indian standards" in normalized
-        or "about bis" in normalized
-        or "who is bis" in normalized
-    ):
-        text = (
-            "The Bureau of Indian Standards (BIS) is India's National Standards Body. "
-            "It develops Indian Standards and operates conformity assessment and product "
-            "certification systems, including the ISI Mark.\n\n"
-            "For exact and current legal requirements, verify the relevant BIS portal or "
-            "Quality Control Order."
-        )
-        source = [{
-            "title": "BIS - Bureau of Indian Standards",
-            "document_id": "BIS-OFFICIAL",
-            "clause": "Official organisation information",
-            "url": "https://www.bis.gov.in/",
-            "snippet": "National standards body of India",
-            "score": 1.0,
-        }]
-        return text, source, ["[BIS Official portal](https://www.bis.gov.in/)"]
-
-    matches = []
-    for entry in entries:
-        category = str(entry.get("category", "")).lower()
-        sub_category = str(entry.get("sub_category", "")).lower()
-        title = str(entry.get("title", "")).lower()
-        standard_id = str(entry.get("standard_id", "")).lower()
-        terms = [category, sub_category, title, standard_id]
-        if any(term and term in normalized for term in terms):
-            matches.append(entry)
-
-    if not matches:
-        keyword_matches = []
-        keyword_map = {
-            "toy": "Toys",
-            "toys": "Toys",
-            "shoe": "Footwear",
-            "footwear": "Footwear",
-            "steel": "Steel Products",
-            "stainless": "Steel Products",
-            "solar": "Solar PV",
-            "photovoltaic": "Solar PV",
-            "pv module": "Solar PV",
-        }
-        for keyword, category in keyword_map.items():
-            if re.search(rf"\b{re.escape(keyword)}\b", normalized):
-                keyword_matches.extend(entry for entry in entries if entry.get("category") == category)
-        matches = list({entry["qco_id"]: entry for entry in keyword_matches}.values())
-
-    if not matches:
-        return None, [], []
-
-    entry = matches[0]
-    citation = entry.get("citation", {})
-    tests = entry.get("required_tests", [])
-    documents = entry.get("required_documents", [])
-    labs = entry.get("recommended_labs", [])
-
-    answer = [
-        f"**Potentially applicable:** {entry.get('standard_id')} - {entry.get('title')}",
-        f"This is a demo-registry match, not a final legal determination.",
-        "",
-        f"**Why:** The registered category is {entry.get('category')} / {entry.get('sub_category')}.",
-        "",
-        "**Registered requirements:**",
-    ]
-    answer.extend(f"- {item if isinstance(item, str) else item.get('name')}" for item in tests)
-    answer.extend(f"- {item}" for item in documents)
-    if labs:
-        answer.extend(["", "**Registered testing laboratories:**"])
-        answer.extend(f"- {lab}" for lab in labs)
-    answer.extend([
-        "",
-        f"**Source:** {citation.get('title', entry.get('title'))}",
-        f"**Reference:** {citation.get('clause', 'Registered QCO record')}",
-        "Confirm current applicability and effective dates on the official BIS or issuing authority portal.",
-    ])
-
-    sources = [{
-        "title": citation.get("title", entry.get("title")),
-        "document_id": citation.get("document_id", entry["qco_id"]),
-        "clause": citation.get("clause"),
-        "url": citation.get("url"),
-        "snippet": entry.get("title", ""),
-        "score": 1.0,
-    }]
-    return "\n".join(answer), sources, [entry.get("standard_id", entry["qco_id"])]
-
-
-def _automotive_search_term(query: str) -> Optional[str]:
-    normalized = query.lower()
-    if not re.search(
-        r"\b(car|cars|automotive|motor vehicle|motor vehicles|vehicle|vehicles|"
-        r"tyre|tyres|tire|tires|brake|brakes|seat belt|seat belts|"
-        r"electric vehicle|electric vehicles|battery|batteries|automobile|automobiles)\b",
-        normalized,
-    ):
-        return None
-
-    if re.search(r"\b(tyre|tyres|tire|tires)\b", normalized):
-        return "passenger car"
-    if re.search(r"\b(brake|brakes)\b", normalized):
-        return "automotive brakes"
-    if re.search(r"\b(seat belt|seat belts)\b", normalized):
-        return "road vehicle seat belts"
-    if re.search(r"\b(electric vehicle|electric vehicles|ev battery)\b", normalized):
-        return "electric vehicle"
-    if re.search(r"\b(battery|batteries)\b", normalized):
-        return "motor vehicle batteries"
-    if re.search(r"\b(passenger car|cars|car|automobile|automobiles)\b", normalized):
-        return "passenger car"
-    return "automotive"
-
-
-def _catalogue_answer(
-    search_text: str, records: list[dict], query: Optional[str] = None
-) -> tuple[str, list[dict]]:
-    def clean_title(value: str) -> str:
-        return (
-            value.replace("\ufffd", " ")
-            .replace("â€”", "—")
-            .replace("â€“", "–")
-            .replace("â€™", "'")
-            .replace("â€œ", '"')
-            .replace("â€\x9d", '"')
-        )
-
-    source_url = CATALOGUE_URL
-    if not records:
-        return (
-            f"I searched the official BIS catalogue for **{search_text}**, but it returned "
-            "no non-withdrawn matching records. This does not prove that no standard or "
-            "regulatory requirement applies. Check the catalogue directly for current results.",
-            [{
-                "title": "BIS Know Your Standards",
-                "document_id": "BIS-STANDARDS-CATALOGUE",
-                "clause": "",
-                "url": source_url,
-                "snippet": f"Official BIS catalogue search for {search_text}",
-                "score": 1.0,
-            }],
-        )
-
-    query_text = (query or search_text).lower()
-    component_terms = {
-        "tyre": ("tyre", "tire"),
-        "brake": ("brake",),
-        "seat belt": ("seat belt", "seatbelt"),
-        "battery": ("battery", "batteries"),
-    }
-    focus_terms = next(
-        (terms for component, terms in component_terms.items() if component in query_text),
-        (),
-    )
-    focused_records = [
-        record for record in records
-        if any(term in str(record["standardName"]).lower() for term in focus_terms)
-    ] if focus_terms else []
-    records_to_rank = focused_records or records
-    query_terms = set(re.findall(r"[a-z0-9]+", query_text))
-    relevant = sorted(
-        records_to_rank,
-        key=lambda record: (
-            len(query_terms & set(re.findall(
-                r"[a-z0-9]+", clean_title(str(record["standardName"])).lower()
-            ))),
-            bool(record.get("validUpto")),
-        ),
-        reverse=True,
-    )[:6]
-
-    lines = [
-        f"**Yes—I can help with BIS-related automotive questions.**",
-        f"I searched the official BIS catalogue for **{search_text}**. Here are matching standards:",
-        "",
-    ]
-    sources = []
-    for record in relevant:
-        number = str(record["standardNumber"])
-        title = " ".join(clean_title(str(record["standardName"])).split())
-        validity = record.get("validUpto")
-        lines.append(f"- **{number}** — {title}")
-        if validity:
-            lines.append(f"  - Catalogue validity/review date shown: {validity}.")
-        encoded_id = record.get("standardEncId")
-        detail_url = (
-            f"https://standards.bis.gov.in/website/standard-details?"
-            f"{urlencode({'encryptedId': encoded_id, 'standardNumber': number})}"
-            if encoded_id else source_url
-        )
-        sources.append({
-            "title": f"{number} — {title}",
-            "document_id": number,
-            "clause": "",
-            "url": detail_url,
-            "snippet": title,
-            "score": 1.0,
-        })
-
-    lines.extend([
-        "",
-        "These are catalogue listings, not the full standard text or a decision that a "
-        "standard/QCO applies to a particular vehicle. Applicability depends on the "
-        "vehicle or component and current regulations; verify status in the official "
-        "catalogue. Ask about a specific part (for example tyres, brakes, or batteries) "
-        "for a narrower search.",
-    ])
-    return "\n".join(lines), sources
-
-
 # ---------------------------------------------------------------------------
 # Sessions sub-router
 # ---------------------------------------------------------------------------
@@ -393,73 +163,6 @@ def delete_existing_session(session_id: str):
 
 
 # ---------------------------------------------------------------------------
-# Source-grounded extractive synthesis (no external LLM)
-# ---------------------------------------------------------------------------
-
-_EXTRACTIVE_STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "can", "does", "for",
-    "from", "how", "in", "is", "it", "of", "on", "or", "that", "the", "to",
-    "what", "when", "where", "which", "with", "क", "का", "की", "के", "को",
-    "और", "क्या", "है", "में",
-}
-
-
-def _extractive_answer(query: str, rag_chunks: list[dict]) -> str:
-    query_terms = {
-        term.strip().lower()
-        for term in re.findall(r"[A-Za-z0-9]+|[\u0900-\u097F]+", query)
-        if len(term.strip()) > 2 and term.strip().lower() not in _EXTRACTIVE_STOP_WORDS
-    }
-
-    ranked_sentences = []
-    seen = set()
-
-    for chunk_index, chunk in enumerate(rag_chunks[:8], start=1):
-        text = str(chunk.get("text", "")).replace("\x00", " ")
-        metadata = chunk.get("metadata", {}) or {}
-        source_number = chunk_index
-        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
-            clean = " ".join(sentence.split())
-            if "à" in clean or "Â" in clean or "ÿ" in clean:
-                continue
-            if len(clean) < 45 or len(clean) > 700:
-                continue
-            fingerprint = clean.lower()[:160]
-            if fingerprint in seen:
-                continue
-            seen.add(fingerprint)
-
-            words = set(re.findall(r"[A-Za-z0-9]+|[\u0900-\u097F]+", clean.lower()))
-            overlap = len(query_terms.intersection(words))
-            score = overlap * 3.0 + float(chunk.get("score") or 0.0)
-            if "bis" in clean.lower():
-                score += 0.5
-
-            title = metadata.get("title") or metadata.get("filename") or "BIS document"
-            ranked_sentences.append((score, clean, source_number, title))
-
-    ranked_sentences.sort(key=lambda item: item[0], reverse=True)
-    selected = ranked_sentences[:6]
-
-    if not selected:
-        return (
-            "I found indexed documents, but I could not extract a clear passage for this query. "
-            "Please verify the answer in the listed source documents."
-        )
-
-    lines = ["**Answer from indexed public documents:**", ""]
-    for _, sentence, source_number, _title in selected:
-        lines.append(f"- {sentence} [{source_number}]")
-
-    lines.extend([
-        "",
-        "**Limitation:** This is extractive synthesis from indexed passages, not a complete "
-        "legal determination. Applicability must be confirmed against the current official source.",
-    ])
-    return "\n".join(lines)
-
-
-# ---------------------------------------------------------------------------
 # Chat endpoint
 # ---------------------------------------------------------------------------
 
@@ -488,32 +191,6 @@ async def chat(body: ChatRequest):
 
     # 3. Classify intent
     intent = classify_intent(message_en)
-
-    demo_reply, demo_sources, demo_context = _demo_registry_answer(message_en)
-    catalogue_reply = None
-    catalogue_sources: list[dict] = []
-    catalogue_search_text = _automotive_search_term(message_en)
-    if catalogue_search_text and not demo_reply and not body.document_id:
-        try:
-            catalogue_records = await search_bis_standards(catalogue_search_text)
-            catalogue_reply, catalogue_sources = _catalogue_answer(
-                catalogue_search_text, catalogue_records, query=message_en
-            )
-        except BISCatalogueError:
-            logger.warning("BIS standards catalogue search failed.", exc_info=True)
-            catalogue_reply = (
-                "I couldn't reach the live BIS standards catalogue, and the automotive "
-                "documents indexed here are not enough to answer that reliably. Please "
-                f"try the official catalogue: {CATALOGUE_URL}"
-            )
-            catalogue_sources = [{
-                "title": "BIS Know Your Standards",
-                "document_id": "BIS-STANDARDS-CATALOGUE",
-                "clause": "",
-                "url": CATALOGUE_URL,
-                "snippet": "Official BIS standards catalogue",
-                "score": 1.0,
-            }]
 
     # 4. Retrieve RAG context & uploaded document context
     rag_chunks: list[dict] = []
@@ -547,7 +224,7 @@ async def chat(body: ChatRequest):
                     "score": 1.0,
                 }
 
-    if body.use_rag and not catalogue_reply and RAGService.is_available():
+    if body.use_rag and RAGService.is_available():
         top_k = body.n_results or 5
         vector_chunks = RAGService.retrieve_with_metadata(message_en, k=top_k)
         vector_chunks = [_c for _c in vector_chunks if float(_c.get("score") or 0) >= settings.RAG_MIN_SCORE]
@@ -575,15 +252,6 @@ async def chat(body: ChatRequest):
 
     # Consistent sources schema (title, document_id, clause, url, snippet)
     formatted_sources = []
-    if demo_sources:
-        formatted_sources.extend(demo_sources)
-        rag_used = True
-        confidence = 1.0
-        rag_texts.extend(demo_context)
-    if catalogue_sources:
-        formatted_sources.extend(catalogue_sources)
-        rag_used = True
-        rag_texts.append(catalogue_reply or "")
     if 'formatted_doc_source' in locals() and formatted_doc_source:
         formatted_sources.append(formatted_doc_source)
 
@@ -626,18 +294,12 @@ async def chat(body: ChatRequest):
 
     # 6. Check response cache
     reply_en = None
-    cached_meta: Optional[dict] = None
-    catalogue_failed = False
     _rag_fp = hashlib.sha1("".join(rag_texts).encode("utf-8")).hexdigest()[:12]
     cache_key = make_cache_key(f"{message_en}_{body.style}_{_rag_fp}_{body.model}", intent.value, prefix="chat")
     if not history and not session_context_str:
         cached = get_cache().get(cache_key)
-        if isinstance(cached, dict) and cached.get("reply"):
+        if cached:
             logger.debug(f"Chat cache HIT: {cache_key}")
-            reply_en = cached["reply"]
-            cached_meta = cached
-        elif isinstance(cached, str) and cached:
-            logger.debug(f"Chat cache HIT (legacy string): {cache_key}")
             reply_en = cached
 
     # 7. LLM completion via router (supports Gemini → Qwen 3B → Qwen 7B fallback)
@@ -646,57 +308,28 @@ async def chat(body: ChatRequest):
     fallback_reason: Optional[str] = None
 
     if reply_en is None:
-        if demo_reply:
-            reply_en = demo_reply
-            model_used = "demo-registry"
-        elif catalogue_reply:
-            reply_en = catalogue_reply
-            model_used = "bis-live-catalogue"
-            catalogue_failed = catalogue_reply.startswith("I couldn't reach the live BIS standards catalogue")
-        elif not rag_texts:
-            reply_en = (
-                "I cannot verify this requirement from the BIS documents currently available "
-                "to this assistant. I will not guess a standard, fee, deadline, test, or "
-                "certification requirement. Please use the BIS official portal or submit "
-                "the official document/source for this question."
-            )
-            model_used = "safe-refusal"
-        else:
-            prompt = LLMService.build_chat_prompt(
-                question=message_en,
-                context_chunks=rag_texts,
-                history=history,
-                session_context=session_context_str,
-                style=body.style or "simple",
-            )
-            router_result = await get_llm_router().generate(
-                prompt,
-                model=body.model or "auto",
-                max_tokens=1024,
-            )
-            reply_en = router_result["text"]
-            model_used = router_result["model_used"]
-            fallback_used = router_result["fallback_used"]
-            fallback_reason = router_result["fallback_reason"]
+        prompt = LLMService.build_chat_prompt(
+            question=message_en,
+            context_chunks=rag_texts,
+            history=history,
+            session_context=session_context_str,
+            style=body.style or "simple",
+        )
+        router_result = await get_llm_router().generate(
+            prompt,
+            model=body.model or "auto",
+            max_tokens=1024,
+        )
+        reply_en = router_result["text"]
+        model_used = router_result["model_used"]
+        fallback_used = router_result["fallback_used"]
+        fallback_reason = router_result["fallback_reason"]
 
-        if not history and not session_context_str and not catalogue_failed:
-            get_cache().set(
-                cache_key,
-                {
-                    "reply": reply_en,
-                    "model_used": model_used,
-                    "fallback_used": fallback_used,
-                    "fallback_reason": fallback_reason,
-                },
-                ttl=300,
-            )
+        if not history and not session_context_str:
+            get_cache().set(cache_key, reply_en, ttl=300)
     else:
-        if cached_meta:
-            model_used = cached_meta.get("model_used") or "cached"
-            fallback_used = bool(cached_meta.get("fallback_used", False))
-            fallback_reason = cached_meta.get("fallback_reason")
-        else:
-            model_used = "cached"
+        # Cache hit — attribute to configured provider name
+        model_used = settings.LLM_DEFAULT_MODEL or "gemini"
 
     # 8. Translate reply back if needed
     reply_final = reply_en

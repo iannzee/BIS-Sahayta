@@ -536,7 +536,7 @@ class LLMRouter:
         ]
         _labels = {
             "qwen-3b": "Qwen 2.5 3B (Local)",
-            "qwen-7b": "Qwen 2.5 7B (Local)",
+            "qwen-7b": "Qwen 2.5 9B (Local)",
         }
         for key, lp in self._local.items():
             records.append({

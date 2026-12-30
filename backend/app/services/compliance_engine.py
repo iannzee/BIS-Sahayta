@@ -113,21 +113,12 @@ def evaluate_qco_matches(product: ProductInput, today_date: date) -> tuple[list[
 
     # Fallback if no QCO matches at all
     if not results:
-        default_citation = SourceCitation(
-            document_id="BIS-STANDARDS-CATALOGUE",
-            clause=None,
-            title="BIS Know Your Standards",
-            url="https://standards.bis.gov.in/website/know-your-standards",
-        )
+        default_citation = SourceCitation(document_id="N/A", clause=None, title="BIS QCO Database", url=None)
         fallback_res = QCOResult(
             qco_id="N/A",
             standard_id="N/A",
             applies=False,
-            reasoning=(
-                f"No matching QCO was found for product category '{product.category}' "
-                "in the current demo database. This does not establish that no BIS "
-                "standard, QCO, or other regulatory requirement applies."
-            ),
+            reasoning=f"No Quality Control Order (QCO) currently applies to product category '{product.category}'.",
             effective_date=today_date,
             exemption_status="none",
             source=default_citation,

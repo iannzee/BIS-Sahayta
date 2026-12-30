@@ -30,13 +30,6 @@ from contextlib import asynccontextmanager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Security notice for production deployments
-    if not settings.DEBUG and settings.API_KEY == "demo-key-123":
-        logger.warning(
-            "Security notice: API_KEY is set to the default 'demo-key-123'. "
-            "Set a strong API_KEY in backend/.env before deploying publicly."
-        )
-
     # Initialize RAG vector store and models
     logger.info("Starting up: Initializing RAG vector store...")
     import time
@@ -92,7 +85,6 @@ app.add_middleware(
 # -- Routers (original)
 app.include_router(query.router)
 app.include_router(compliance.router)
-app.include_router(compliance.router, prefix="/api", include_in_schema=False)
 app.include_router(translate.router)
 app.include_router(voice.router)
 app.include_router(standards.router)
@@ -123,7 +115,6 @@ def health_check():
 
 
 @app.get("/ready", tags=["ops"])
-@app.get("/api/ready", tags=["ops"], include_in_schema=False)
 def readiness_check():
     """
     Readiness check - verifies that required dependencies are operational.
@@ -194,7 +185,7 @@ def readiness_check():
 # -- so WebSocket routes are unaffected. Enforcement stays in the middleware.
 from fastapi.openapi.utils import get_openapi
 
-_PUBLIC_DOC_PATHS = {"/health", "/api/health", "/ready", "/api/ready"}
+_PUBLIC_DOC_PATHS = {"/health", "/api/health", "/ready"}
 _HTTP_METHODS = {"get", "post", "put", "patch", "delete", "options", "head"}
 
 

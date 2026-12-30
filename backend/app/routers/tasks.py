@@ -119,20 +119,7 @@ def submit_task(body: TaskSubmitRequest):
                 "process_document": "tasks.process_document",
             }
             celery_task_name = task_map[body.task_type]
-            # Fail fast if Redis broker is unreachable instead of retrying forever.
-            import redis as redis_lib  # type: ignore
-            from app.core.config import settings
-            redis_lib.from_url(
-                settings.CELERY_BROKER_URL,
-                socket_connect_timeout=0.5,
-                socket_timeout=0.5,
-            ).ping()
-            task = celery_app.send_task(
-                celery_task_name,
-                kwargs=body.payload,
-                retry=False,
-                retry_policy={"max_retries": 0},
-            )
+            task = celery_app.send_task(celery_task_name, kwargs=body.payload)
             task_id = task.id
             logger.info(f"Celery task submitted: {task_id} ({body.task_type})")
             _task_registry[task_id] = {"task_id": task_id, "task_type": body.task_type, "status": "pending"}
@@ -155,21 +142,10 @@ def submit_task(body: TaskSubmitRequest):
 @router.get("/{task_id}", response_model=TaskStatusResponse)
 def get_task_status(task_id: str):
     """Poll the status of a submitted task."""
-    # Check in-memory registry immediately for fallback tasks (avoids Redis wait)
-    if task_id in _task_registry and task_id.startswith("task-"):
-        return TaskStatusResponse(**_task_registry[task_id])
-
-    # Try Celery first for broker-submitted tasks
+    # Try Celery first
     try:
         from app.workers.celery_app import celery_app, CELERY_AVAILABLE
         if CELERY_AVAILABLE and celery_app:
-            import redis as redis_lib  # type: ignore
-            from app.core.config import settings
-            redis_lib.from_url(
-                settings.CELERY_RESULT_BACKEND,
-                socket_connect_timeout=0.5,
-                socket_timeout=0.5,
-            ).ping()
             from celery.result import AsyncResult  # type: ignore
             async_result = AsyncResult(task_id, app=celery_app)
             state = async_result.state.lower()
