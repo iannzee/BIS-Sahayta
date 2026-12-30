@@ -8,6 +8,13 @@ import pytest
 # Add the backend directory to sys.path so that 'app' can be found
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+# Preload FAISS on the main thread to avoid Windows fatal exception 0xc0000008
+# when Starlette TestClient lazy-imports it inside a worker thread.
+try:
+    import faiss  # noqa: F401
+except Exception:
+    pass
+
 
 @pytest.fixture(autouse=True)
 def isolate_env(tmp_path):
@@ -49,9 +56,11 @@ def isolate_env(tmp_path):
     from app.routers import feedback
     reload(feedback)
 
-    # Reset RateLimiter store so tests are isolated from rate limiting
+    # Reset RateLimiter and cache stores so tests are isolated
     from app.core.rate_limiter import rate_limiter
     rate_limiter._store.clear()
+    from app.services.cache_service import get_cache
+    get_cache().clear()
 
     yield
 

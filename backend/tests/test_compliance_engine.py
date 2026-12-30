@@ -95,6 +95,25 @@ def test_non_matching_category():
     assert result.applies is False
     assert result.qco_id == "N/A"
     assert result.exemption_status == "none"
+    assert "current demo database" in result.reasoning
+    assert "does not establish" in result.reasoning
+    assert result.source.url == "https://standards.bis.gov.in/website/know-your-standards"
     reqs, labs = resolve_requirements(result)
     assert len(reqs) == 0
     assert len(labs) == 0
+
+def test_automotive_category_does_not_claim_no_requirements():
+    product = ProductInput(
+        category="Automotive vehicles & components",
+        sub_category="Passenger car",
+        description="Passenger car",
+        manufacturer_scale="unknown",
+        is_imported=False
+    )
+    result, _, _ = check_qco_applicability(product, today_date=TODAY)
+
+    assert result.applies is False
+    assert result.qco_id == "N/A"
+    assert "no matching qco was found" in result.reasoning.lower()
+    assert "does not establish that no BIS standard" in result.reasoning
+    assert result.source.url == "https://standards.bis.gov.in/website/know-your-standards"

@@ -1,239 +1,215 @@
-# 🇮🇳 BIS Sahayta — Bureau of Indian Standards Intelligence Assistant
+# BIS Sahayta
 
-An AI-powered compliance, document intelligence, and standards assistant for the **Bureau of Indian Standards (BIS)**. Features multilingual RAG Q&A, multi-tier document extraction (PDF/OCR), dynamic compliance checking, study flashcard generation, real-time voice WebSockets, and a modern React client with browser-native TTS.
+BIS Sahayta is a local AI-assisted platform for Bureau of Indian Standards (BIS) information, standards lookup, document analysis, compliance guidance, flashcards, translation, and voice workflows.
 
----
+> This application provides guidance, not a legal or final certification decision. Confirm current requirements in official BIS sources and Quality Control Orders.
 
-## 🚦 System Status & Deployment Specification
+## Features
+
+- RAG chat grounded in an included local FAISS document index
+- Live BIS standards catalogue lookup
+- PDF and image document upload and text extraction
+- QCO/compliance checks
+- Certification guidance and task endpoints
+- Chat sessions and conversation history
+- Flashcard generation
+- Multilingual text translation
+- Voice WebSocket support
+- Mock, Gemini, Ollama, and local OpenAI-compatible model routing
+
+## Technology
+
+- Backend: Python, FastAPI, Pydantic, SQLite
+- Retrieval: FAISS, SentenceTransformers
+- LLMs: Mock, Google Gemini, Ollama, and local OpenAI-compatible providers
+- Frontend: React 19, Vite 8
+- OCR: PDF text extraction, PyMuPDF, Pillow, and optional Tesseract
+- Cache: Redis with automatic in-memory fallback
+
+## Repository layout
 
 ```text
-Product Status: Release Candidate / Ready for Controlled Deployment
-
-Models:
-- Gemini: integrated and verified end-to-end
-- Qwen 2.5 3B: integrated and deployment-ready; local runtime requires higher-memory hardware
-- Qwen 2.5 7B: integrated and deployment-ready; local runtime requires higher-memory hardware
-
-RAG:
-- FAISS-based retrieval
-- 394 indexed chunks
-- Query normalization
-- Source metadata
-- Retrieval evaluation:
-  Top-1: 90%
-  Top-3: 95%
-  Top-5: 100%
-
-Current local hardware:
-- ~2.09 GB RAM
-- Intel Core i5-2410M
-- Windows 10 Pro
-
-Therefore local Qwen runtime validation is intentionally not performed on this machine.
+BIS-Sahayta/
+├── backend/
+│   ├── app/
+│   │   ├── core/
+│   │   ├── routers/
+│   │   ├── services/
+│   │   └── workers/
+│   ├── storage/vectorstore/
+│   ├── tests/
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   ├── package.json
+│   └── .env.example
+├── pytest.ini
+└── scripts/
 ```
 
----
+## Requirements
 
-## 🏛 Full System Architecture
+- Windows PowerShell or a compatible shell
+- Python 3.10+
+- Node.js 18+
+- npm
+- Optional: Tesseract OCR
+- Optional: Redis
+- Optional: Ollama or another OpenAI-compatible local model server
 
-```mermaid
-flowchart TD
-    subgraph Client Layer
-        UI["React Web Client (Vite, Lucide UI, Markdown, TTS Service)"]
-    end
+## Quick start
 
-    subgraph API Gateway & Proxy
-        ViteProxy["Vite Dev Server Proxy (/api/*)"] --> FastAPI["FastAPI Backend (Port 8000)"]
-    end
-
-    subgraph Security & Middleware
-        FastAPI --> AuthMiddleware["X-API-Key Tracing & Authentication"]
-        AuthMiddleware --> CORS["CORS & Request Logging"]
-    end
-
-    subgraph Backend API Routers
-        CORS --> ChatRouter["/api/chat & /api/sessions"]
-        CORS --> DocRouter["/api/documents"]
-        CORS --> CompRouter["/compliance"]
-        CORS --> FlashRouter["/api/flashcards"]
-        CORS --> VoiceRouter["/voice (WebSocket)"]
-    end
-
-    subgraph Core Engines & Services
-        ChatRouter --> RAGService["RAG Vector Service (FAISS + SentenceTransformers)"]
-        ChatRouter --> LLMService["LLM Provider (Google Gemini 2.5 Flash / Mock)"]
-        DocRouter --> OCRService["Multi-Tier Document Extractor"]
-        CompRouter --> CompEngine["QCO Compliance Engine"]
-        ChatRouter --> SessionDB["SQLite Session Store (sessions.db)"]
-    end
-
-    subgraph Multi-Tier PDF & Image Extraction
-        OCRService --> E1["1. pdfplumber (Native PDF Text)"]
-        OCRService --> E2["2. pdfminer.six (Fallback PDF Parser)"]
-        OCRService --> E3["3. PyMuPDF fitz"]
-        OCRService --> E4["4. Tesseract OCR Engine (Scanned Images)"]
-    end
-
-    UI --> ViteProxy
-```
-
----
-
-## 🚀 Quick Start Guide
-
-### Prerequisites
-- **Python**: `3.10` or higher
-- **Node.js**: `v18` or higher
-- **npm**: `v9` or higher
-
----
-
-### 1. Backend Setup (FastAPI)
+### 1. Configure the backend
 
 ```powershell
-# 1. Navigate to backend directory
 cd backend
-
-# 2. Create and activate a Python virtual environment
 python -m venv venv
-.\venv\Scripts\Activate.ps1   # On Linux/macOS: source venv/bin/activate
-
-# 3. Install Python dependencies
-pip install -r requirements.txt
-
-# 4. Copy environment configuration file
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+```
 
-# 5. Add your Gemini API key in backend/.env:
-# GEMINI_API_KEY="your_api_key_here"
+Set `API_KEY` in `backend/.env`. The default development key is `demo-key-123`; do not use it for a public deployment.
 
-# 6. Start backend development server
+The default provider is `mock`, so the backend works without an external LLM:
+
+```env
+LLM_PROVIDER=mock
+API_KEY=demo-key-123
+OCR_PROVIDER=mock
+```
+
+For Gemini:
+
+```env
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+For a local model, set the corresponding `QWEN3B_BASE_URL` or `QWEN7B_BASE_URL`. Leaving those values blank keeps the provider unavailable and avoids long fallback timeouts.
+
+### 2. Start the backend
+
+```powershell
+cd backend
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
----
+- API: `http://127.0.0.1:8000`
+- Swagger: `http://127.0.0.1:8000/docs`
+- Health: `http://127.0.0.1:8000/health`
+- Readiness: `http://127.0.0.1:8000/ready`
 
-### 2. Frontend Setup (React + Vite)
+### 3. Configure and start the frontend
 
 ```powershell
-# Open a new terminal and navigate to frontend
 cd frontend
-
-# 1. Install dependencies
 npm ci
-
-# 2. Copy frontend environment config
 Copy-Item .env.example .env
-
-# 3. Start Vite frontend dev server
-npm run dev -- --host 127.0.0.1
+npm run dev
 ```
 
-Once running, open your browser to **`http://127.0.0.1:5173/`**.
+Open `http://127.0.0.1:5173`.
 
----
+`frontend/.env` must match the backend key:
 
-## ⚙️ Environment Configuration
+```env
+VITE_API_KEY=demo-key-123
+```
 
-### Backend (`backend/.env`)
+## Authentication
 
-| Variable | Default Value | Description |
-| :--- | :--- | :--- |
-| `API_KEY` | `demo-key-123` | Secret header key expected by backend middleware (`X-API-Key`) |
-| `LLM_PROVIDER` | `gemini` | AI Provider selection (`gemini` or `mock`) |
-| `GEMINI_API_KEY` | `""` | Google AI Studio API key |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
-| `OCR_PROVIDER` | `mock` | OCR Engine (`mock` or `tesseract`) |
-| `UPLOAD_DIR` | `storage/uploads` | Directory path for uploaded user files |
-| `VECTORSTORE_DIR` | `storage/vectorstore` | FAISS index and chunk storage path |
+Send the API key in the `X-API-Key` header:
 
-### Frontend (`frontend/.env`)
+```text
+X-API-Key: demo-key-123
+```
 
-| Variable | Default Value | Description |
-| :--- | :--- | :--- |
-| `VITE_API_KEY` | `demo-key-123` | Matches backend `API_KEY` for header requests |
+Health, readiness, OpenAPI, and documentation routes are public.
 
----
+## Key API routes
 
-## 🧪 Testing & Verification Suite
+| Route | Purpose |
+|---|---|
+| `GET /health` | Liveness |
+| `GET /ready` | Dependency and service readiness |
+| `POST /api/chat` | RAG chat and session-aware answers |
+| `GET /api/sessions` | List sessions |
+| `POST /api/sessions` | Create a session |
+| `GET /api/sessions/{id}/messages` | Read session history |
+| `DELETE /api/sessions/{id}` | Delete a session |
+| `POST /api/documents/upload` | Upload and extract a document |
+| `POST /compliance/check` | Check demo QCO/compliance data |
+| `POST /api/flashcards/generate` | Generate revision cards |
+| `POST /api/translate/text` | Translate text |
+| `WS /voice/stream` | Voice WebSocket stream |
 
-### Backend Unit & Integration Tests (117 Tests)
+## Verification
+
+Run all backend tests from the repository root:
 
 ```powershell
-cd backend
 python -m pytest -q
 ```
 
-### Python Syntax Verification
+Compile backend sources:
 
 ```powershell
 cd backend
-python -m compileall -q app
+python -m compileall -q app tests
 ```
 
-### Frontend Production Build
+Build the frontend:
 
 ```powershell
 cd frontend
+npm ci
 npm run build
 ```
 
-### Automated End-to-End Live Acceptance Test
+Live backend smoke checks:
 
-With the backend running on `http://127.0.0.1:8000`:
 ```powershell
-cd backend
-python scratch/e2e_live_test.py
+Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8000/ready
 ```
 
----
+## Audit and test score
 
-## 🔊 Multilingual Speech Synthesis (TTS) Engine
+| Check | Result |
+|---|---:|
+| Backend pytest suite | 149 passed |
+| Backend Python compilation | Passed |
+| Frontend Vite production build | Passed |
+| Live backend health | Passed |
+| Live backend readiness | Passed |
+| Live API authentication | Passed — missing key returns 401 |
+| Live chat request | Passed — HTTP 200 |
+| RAG index loaded live | 73 chunks |
 
-The frontend includes an advanced, browser-native TTS service ([frontend/src/services/ttsService.js](file:///c:/Users/Admin%20pc/Desktop/bis-sahayta-main123/frontend/src/services/ttsService.js)):
+**Overall: 149/149 automated backend tests passed.**
 
-- **Automatic Script Language Detection**: Detects Devanagari (Hindi/Marathi), Telugu, Urdu, Bengali, Tamil, Kannada, Malayalam, Gujarati, and English using Unicode character ranges.
-- **Markdown & Citation Pre-cleaning**: Strips raw Markdown syntax (`#`, `**`, ` ``` `, URLs) and citation tags (`[1]`, `[2]`) prior to speech synthesis.
-- **Long Response Chunking**: Splits responses into natural paragraph and clause boundaries, queuing chunks sequentially to prevent browser speech cutoffs.
-- **Voice Fallback Hierarchy**: Matches exact locale (`hi-IN`, `te-IN`) $\rightarrow$ language prefix $\rightarrow$ Indian English voice $\rightarrow$ system default voice.
+Warning counts are not failures. The suite reports deprecation warnings from FastAPI/Starlette, HTTP status constants, and TensorFlow/PyTorch integration. Live startup also reports that FAISS AVX2 was unavailable and correctly fell back to the standard FAISS library.
 
----
+## Changes made during this audit
 
-## 📁 Repository Directory Map
+- Fixed pytest collection so live acceptance scripts do not execute during the unit/integration suite
+- Fixed chat routing so mock mode uses the configured LLM router instead of bypassing model and error handling
+- Added an accurate RAG score assertion aligned with the configured retrieval threshold
+- Corrected local repository ignore coverage for environment and cache artifacts
+- Replaced stale project documentation with verified setup and test instructions
 
-```text
-bis-sahayta/
-├── backend/
-│   ├── app/
-│   │   ├── main.py              # Application entrypoint & FastAPI app setup
-│   │   ├── core/
-│   │   │   ├── config.py        # Settings & environment variables
-│   │   │   ├── exceptions.py    # Global exception handlers
-│   │   │   └── middleware.py    # Authentication & tracing middleware
-│   │   ├── routers/
-│   │   │   ├── chat.py          # Chat, session & document RAG router
-│   │   │   ├── documents.py     # Document upload & text extraction router
-│   │   │   ├── compliance.py    # QCO compliance router
-│   │   │   ├── flashcards.py    # Revision cards generator router
-│   │   │   └── voice.py         # Voice WebSockets router
-│   │   └── services/
-│   │       ├── llm_service.py   # Gemini & Mock LLM provider integrations
-│   │       ├── rag_service.py   # FAISS vector store & retrieval engine
-│   │       ├── ocr_service.py   # Multi-tier PDF & OCR extraction pipeline
-│   │       └── session_db.py    # SQLite session persistence DB
-│   ├── storage/                 # Storage for uploads & FAISS index
-│   ├── tests/                   # 117-test pytest suite
-│   ├── requirements.txt         # Python package dependencies
-│   └── README.md                # Backend specific documentation
-├── frontend/
-│   ├── src/
-│   │   ├── main.jsx             # React main component & UI pages
-│   │   ├── styles.css           # Global stylesheet
-│   │   └── services/
-│   │       └── ttsService.js    # Multilingual TTS engine
-│   ├── package.json             # Pinned npm dependencies
-│   └── vite.config.js           # Vite server & proxy configuration
-├── scripts/
-│   └── smoke.ps1                # Verification PowerShell script
-└── README.md                    # Root project documentation
-```
+## Security and deployment notes
+
+- Keep API keys and Bhashini/Gemini credentials in `.env`, never in source control
+- Replace `demo-key-123` before public or production deployment
+- Configure the CORS origin allowlist for the deployed frontend
+- Use HTTPS and a real secret manager for production
+- Redis and Celery are optional; in-memory/cache fallbacks are enabled for local development
+- RAG, mock mode, and the demo QCO registry are not substitutes for official current legal sources
+
+## License
+
+No license is currently declared. Add an appropriate license before distributing or publishing the project.

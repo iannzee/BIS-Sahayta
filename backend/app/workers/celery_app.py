@@ -26,6 +26,18 @@ try:
         task_track_started=True,
         task_acks_late=True,
         worker_prefetch_multiplier=1,
+        broker_connection_retry=False,
+        broker_connection_retry_on_startup=False,
+        broker_connection_max_retries=0,
+        broker_transport_options={
+            "max_retries": 0,
+            "socket_connect_timeout": 1,
+            "socket_timeout": 1,
+        },
+        redis_socket_connect_timeout=1,
+        redis_socket_timeout=1,
+        redis_retry_on_timeout=False,
+        task_publish_retry=False,
     )
     CELERY_AVAILABLE = True
     logger.info("Celery app initialized.")

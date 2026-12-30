@@ -477,6 +477,38 @@ def test_chat_sources_use_index_metadata():
     assert all(s["title"] != "BIS Standard" for s in data["sources"])
 
 
+def test_chat_searches_live_bis_catalogue_for_automotive_questions(monkeypatch):
+    from app.routers import chat as chat_mod
+
+    searched = {}
+
+    async def fake_search(search_text):
+        searched["text"] = search_text
+        return [{
+            "standardNumber": "IS 15633:2022",
+            "standardName": "Automotive Vehicles - Pneumatic Tyres for Passenger Car Vehicles",
+            "validUpto": "2031-02-06",
+            "withdrawStatus": 0,
+        }]
+
+    monkeypatch.setattr(chat_mod, "search_bis_standards", fake_search)
+    resp = client.post(
+        "/api/chat",
+        json={"query": "What BIS standards cover passenger car tyres?"},
+        headers=AUTH,
+    )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert searched["text"] == "passenger car"
+    assert data["model_used"] == "bis-live-catalogue"
+    assert "IS 15633:2022" in data["reply"]
+    assert len(data["sources"]) == 1
+    assert data["sources"][0]["url"] == (
+        "https://standards.bis.gov.in/website/know-your-standards"
+    )
+
+
 def test_chat_reuses_cached_reply_for_identical_question(monkeypatch):
     import uuid
     from app.routers import chat as chat_mod

@@ -14,3 +14,6 @@ dist/
 sessions.db
 backend/uploads/
 backend/storage/
+/uploads/
+backend/.pytest_cache/
+backend/__pycache__/

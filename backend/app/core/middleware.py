@@ -1,3 +1,4 @@
+import contextvars
 import uuid
 import logging
 from fastapi import Request, Response
@@ -8,13 +9,14 @@ from app.core.rate_limiter import rate_limiter
 
 logger = logging.getLogger("bis_backend")
 
+_request_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 _orig_record_factory = logging.getLogRecordFactory()
 
 
 def _record_factory(*args, **kwargs):
     record = _orig_record_factory(*args, **kwargs)
     if not hasattr(record, "request_id"):
-        record.request_id = "-"
+        record.request_id = _request_id_ctx.get()
     return record
 
 
@@ -24,33 +26,33 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] [req_id=%(request_id)s] %(message)s"
 )
 
-# Custom Filter to inject request_id into log records
+
 class RequestIDLogFilter(logging.Filter):
-    def __init__(self, request_id: str = "N/A"):
-        super().__init__()
-        self.request_id = request_id
+    """Injects the current async context's request_id without mutating logger filters per request."""
 
     def filter(self, record):
-        record.request_id = self.request_id
+        record.request_id = _request_id_ctx.get()
         return True
+
+
+logger.addFilter(RequestIDLogFilter())
+
 
 class RequestTracingAndAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
-        # 1. Correlation ID
+        # 1. Correlation ID (task-local via ContextVar)
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         request.state.request_id = request_id
-
-        log_filter = RequestIDLogFilter(request_id)
-        logger.addFilter(log_filter)
+        token = _request_id_ctx.set(request_id)
 
         logger.info(f"Incoming Request: {request.method} {request.url.path}")
 
         # Bypass auth & rate-limit for health, readiness, and OpenAPI docs
         path = request.url.path
-        is_public = path in ["/health", "/api/health", "/ready", "/docs", "/openapi.json", "/redoc"]
+        is_public = path in ["/health", "/api/health", "/ready", "/api/ready", "/docs", "/openapi.json", "/redoc"]
 
         try:
-            # 2. API Key Auth (Step 10)
+            # 2. API Key Auth
             if not is_public:
                 api_key = request.headers.get("X-API-Key")
                 if not api_key or api_key != settings.API_KEY:
@@ -60,7 +62,7 @@ class RequestTracingAndAuthMiddleware(BaseHTTPMiddleware):
                         message="Invalid or missing X-API-Key header."
                     )
 
-            # 3. Rate Limiting (Step 4)
+            # 3. Rate Limiting
             if not is_public:
                 # Check path or stripped path without /api
                 norm_path = path[4:] if path.startswith("/api/") else path
@@ -82,4 +84,4 @@ class RequestTracingAndAuthMiddleware(BaseHTTPMiddleware):
             resp.headers["X-Request-ID"] = request_id
             return resp
         finally:
-            logger.removeFilter(log_filter)
+            _request_id_ctx.reset(token)

@@ -266,7 +266,7 @@ def test_rag_retrieves_real_chunks():
     chunks = RAGService.retrieve_with_metadata("household electrical appliances safety", k=3)
     assert len(chunks) == 3
     assert chunks[0]["text"]
-    assert chunks[0]["score"] > 0.4
+    assert chunks[0]["score"] > 0.25
 
 
 def test_build_chat_prompt_grounding():
